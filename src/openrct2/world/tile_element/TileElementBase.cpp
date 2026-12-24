@@ -45,47 +45,4 @@ namespace OpenRCT2
         owner |= (newOwner & kTileElementOwnerMask);
     }
 
-    const SmallSceneryElement* TileElementBase::asSmallScenery() const
-    {
-        return as<SmallSceneryElement>();
-    }
-    SmallSceneryElement* TileElementBase::asSmallScenery()
-    {
-        return as<SmallSceneryElement>();
-    }
-    const LargeSceneryElement* TileElementBase::asLargeScenery() const
-    {
-        return as<LargeSceneryElement>();
-    }
-    LargeSceneryElement* TileElementBase::asLargeScenery()
-    {
-        return as<LargeSceneryElement>();
-    }
-    const WallElement* TileElementBase::asWall() const
-    {
-        return as<WallElement>();
-    }
-    WallElement* TileElementBase::asWall()
-    {
-        return as<WallElement>();
-    }
-
-    const EntranceElement* TileElementBase::asEntrance() const
-    {
-        return as<EntranceElement>();
-    }
-
-    EntranceElement* TileElementBase::asEntrance()
-    {
-        return as<EntranceElement>();
-    }
-
-    const BannerElement* TileElementBase::asBanner() const
-    {
-        return as<BannerElement>();
-    }
-    BannerElement* TileElementBase::asBanner()
-    {
-        return as<BannerElement>();
-    }
 } // namespace OpenRCT2

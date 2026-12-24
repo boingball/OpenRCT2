@@ -3,6 +3,12 @@ target_compile_features(openrct2-core-bench PRIVATE cxx_std_20)
 target_include_directories(openrct2-core-bench PRIVATE "${ROOT_DIR}/src")
 target_link_libraries(openrct2-core-bench PRIVATE OpenRCT2::libopenrct2 Threads::Threads)
 
+# Headless benchmark of the Amiga's partial repaints; needs -DOPENRCT2_AMIGA_PAINT=1 in the compiler flags on a host.
+add_executable(openrct2-draw-bench draw_bench.cpp m68k_linux_atomics.cpp)
+target_compile_features(openrct2-draw-bench PRIVATE cxx_std_20)
+target_include_directories(openrct2-draw-bench PRIVATE "${ROOT_DIR}/src")
+target_link_libraries(openrct2-draw-bench PRIVATE OpenRCT2::libopenrct2 Threads::Threads)
+
 add_executable(openrct2-core-probe probe.cpp)
 target_compile_features(openrct2-core-probe PRIVATE cxx_std_20)
 target_include_directories(openrct2-core-probe PRIVATE "${ROOT_DIR}/src")

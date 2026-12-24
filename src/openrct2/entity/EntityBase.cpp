@@ -16,12 +16,6 @@
 namespace OpenRCT2
 {
     // Required for GetEntity to return a default
-    template<>
-    bool EntityBase::is<EntityBase>() const
-    {
-        return true;
-    }
-
     void EntityBase::invalidate()
     {
         if (x == kLocationNull)

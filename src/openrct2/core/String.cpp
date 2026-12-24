@@ -18,7 +18,7 @@
 #include <stdexcept>
 #include <vector>
 
-#if defined(__amigaos__)
+#if defined(__amigaos__) || defined(OPENRCT2_NO_ICU)
 // No ICU on AmigaOS: minimal UTF-8/UTF-32/CP1252 conversions live below.
 #elif !defined(_WIN32)
     #if defined(__linux__) || defined(__sun)
@@ -40,7 +40,7 @@
     #define _stricmp(x, y) strcasecmp((x), (y))
 #endif
 
-#if defined(__amigaos__)
+#if defined(__amigaos__) || defined(OPENRCT2_NO_ICU)
 namespace
 {
     // Append one code point as UTF-8.
@@ -142,7 +142,7 @@ namespace OpenRCT2::String
         auto result = std::string(sizeReq, 0);
         WideCharToMultiByte(EnumValue(CodePage::utf8), 0, src.data(), srcLen, result.data(), sizeReq, nullptr, nullptr);
         return result;
-#elif defined(__amigaos__)
+#elif defined(__amigaos__) || defined(OPENRCT2_NO_ICU)
         std::string result;
         for (wchar_t wc : src)
             AppendUtf8(result, static_cast<uint32_t>(wc));
@@ -175,7 +175,7 @@ namespace OpenRCT2::String
         auto result = std::wstring(sizeReq, 0);
         MultiByteToWideChar(EnumValue(CodePage::utf8), 0, src.data(), srcLen, result.data(), sizeReq);
         return result;
-#elif defined(__amigaos__)
+#elif defined(__amigaos__) || defined(OPENRCT2_NO_ICU)
         std::wstring result;
         for (size_t i = 0; i < src.size();)
         {
@@ -667,7 +667,7 @@ namespace OpenRCT2::String
     }
 
 #ifndef _WIN32
-    #if !defined(_WIN32) && !defined(__amigaos__)
+    #if !defined(_WIN32) && !defined(__amigaos__) && !defined(OPENRCT2_NO_ICU)
     static const char* getIcuCodePage(OpenRCT2::CodePage codePage)
     {
         switch (codePage)
@@ -719,7 +719,7 @@ namespace OpenRCT2::String
         }
 
         return dst;
-#elif defined(__amigaos__)
+#elif defined(__amigaos__) || defined(OPENRCT2_NO_ICU)
         // CP1252 handled properly; other (CJK) code pages degrade to Latin-1 for now.
         std::string result;
         for (unsigned char c : src)
@@ -771,7 +771,7 @@ namespace OpenRCT2::String
         }
 
         return toUtf8(dstW);
-#elif defined(__amigaos__)
+#elif defined(__amigaos__) || defined(OPENRCT2_NO_ICU)
         // ASCII-only upper-casing; non-ASCII code points pass through unchanged.
         std::string res(src);
         for (auto& c : res)

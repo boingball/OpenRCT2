@@ -334,8 +334,7 @@ else ()
         # Do not enable for MinGW, as its headers contain redundant declarations of builtin functions
         ADD_CHECK_CXX_COMPILER_FLAG(CMAKE_CXX_FLAGS CXX_WARN_REDUNDANT_DECLS -Wredundant-decls)
 
-        # Currently used MinGW w/GCC 7.2 doesn't provide sane error messages for this
-        ADD_CHECK_CXX_COMPILER_FLAG(CMAKE_CXX_FLAGS CXX_WARN_NULL_DEREFERENCE -Wnull-dereference)
+        # Not -Wnull-dereference: the inline tile element accessors show it the same false positives as LTO does.
     endif ()
     # These have no workarounds available when building with LTO
     if (NOT IPO_BUILD_ENABLED)

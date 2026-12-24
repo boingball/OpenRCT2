@@ -7,6 +7,7 @@
  * OpenRCT2 is licensed under the GNU General Public License version 3.
  *****************************************************************************/
 
+#include "../../platform/AmigaTrace.h"
 #include "Paint.Surface.h"
 
 #include "../../Cheats.h"
@@ -157,7 +158,7 @@ struct TileDescriptor
     SlopeRelativeCornerHeights corner_heights;
 };
 
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
 // Per-frame cache of the neighbour descriptors PaintSurface looks up for every ground tile. The same positions are
 // asked for by each of their four neighbours and again by every overlapping repaint in a frame, and the map cannot
 // change while the windows are painted. Painter::Paint sets the serial (nonzero) around that, so mouse picking and
@@ -988,7 +989,7 @@ void PaintSurface(PaintSession& session, uint8_t direction, uint16_t height, con
 
     TileDescriptor tileDescriptors[4];
 
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
     // Amiga: the column walk visits tiles well below the render target because a tall element on them could reach up
     // into it; their ground cannot. PaintTileElementBase already skips a whole tile whose tallest element sits more
     // than 32 px below the target (clearance + 32, water included), i.e. it relies on nothing being painted higher
@@ -1025,7 +1026,7 @@ void PaintSurface(PaintSession& session, uint8_t direction, uint16_t height, con
 #endif
     {
     PAINT_PROF_SCOPE_PHASE(10, 1);
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
     static const bool neighbourCacheOff = amiga_env_flag("OPENRCT2_NO_NEIGHBOUR_CACHE") != 0;
     const uint32_t cacheSerial = neighbourCacheOff ? 0u : gPaintNeighbourCacheSerial;
 #endif
@@ -1036,7 +1037,7 @@ void PaintSurface(PaintSession& session, uint8_t direction, uint16_t height, con
 
         TileDescriptor& descriptor = tileDescriptors[i];
 
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
         NeighbourCacheEntry* cacheEntry = nullptr;
         if (cacheSerial != 0)
         {
@@ -1445,7 +1446,7 @@ void PaintSurface(PaintSession& session, uint8_t direction, uint16_t height, con
         }
     }
 
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
     }
     gPaintSurfaceStat[3] += static_cast<uint32_t>(session.paintEntries.size() - entriesBefore);
 #endif

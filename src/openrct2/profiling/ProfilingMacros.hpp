@@ -31,6 +31,9 @@ namespace OpenRCT2::Profiling
 #if defined(__clang_major__) && __clang_major__ <= 5
     // Clang 5 crashes using the profiler, we need to disable it.
     #define PROFILED_FUNCTION()
+#elif defined(__amigaos__) || defined(OPENRCT2_AMIGA_PAINT)
+    // Two calls and a flag test in every profiled function, for a console command the Amiga does not offer.
+    #define PROFILED_FUNCTION()
 #else
 
     #define PROFILED_FUNCTION()                                                                                                \

@@ -185,7 +185,7 @@ static void PaintTileElementBase(PaintSession& session, const CoordsXY& origCoor
         return;
 
     uint16_t maxHeight = 0;
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
     const SurfaceElement* surfaceElement = nullptr;
     int32_t minBaseZ = INT32_MAX;
 #endif
@@ -197,11 +197,11 @@ static void PaintTileElementBase(PaintSession& session, const CoordsXY& origCoor
             if (element->getType() == TileElementType::surface)
             {
                 maxHeight = std::max(maxHeight, static_cast<uint16_t>(element->asSurface()->getWaterHeight()));
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
                 surfaceElement = element->asSurface();
 #endif
             }
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
             minBaseZ = std::min<int32_t>(minBaseZ, element->getBaseZ());
 #endif
         } while (!(element++)->isLastForTile());
@@ -226,7 +226,7 @@ static void PaintTileElementBase(PaintSession& session, const CoordsXY& origCoor
     if (screenMinY - (maxHeight + 32) >= session.rt.WorldY() + session.rt.WorldHeight())
         return;
 
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
     // Amiga: tighten the "tile lies above the target" test made earlier, with the same 52 px slack. That test assumes
     // the tile's content starts at z = 0; it actually starts at the lowest of the ground, the four neighbouring grounds
     // (the cliff faces run down to them, or to the minimum land height at the map edge) and any element below ground
@@ -317,7 +317,7 @@ static void PaintTileElementBase(PaintSession& session, const CoordsXY& origCoor
         {
             case TileElementType::surface:
             {
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
                 static const bool skip = amiga_env_flag("OPENRCT2_SKIP_SURFACE") != 0; // measurement aid
                 if (!skip)
 #endif

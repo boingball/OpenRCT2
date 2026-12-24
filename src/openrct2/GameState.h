@@ -101,7 +101,12 @@ namespace OpenRCT2
         CheatsState cheats;
     };
 
-    GameState_t& getGameState();
+    // Always points at the current state; read it through getGameState().
+    extern GameState_t* gGameStatePointer;
+    inline GameState_t& getGameState()
+    {
+        return *gGameStatePointer;
+    }
     void swapGameState(std::unique_ptr<GameState_t>& otherState);
 
     void gameStateInitAll(GameState_t& gameState, const TileCoordsXY& mapSize);

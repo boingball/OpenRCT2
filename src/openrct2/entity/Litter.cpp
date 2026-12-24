@@ -14,12 +14,6 @@
 
 namespace OpenRCT2
 {
-    template<>
-    bool EntityBase::is<Litter>() const
-    {
-        return type == EntityType::litter;
-    }
-
     static bool IsLocationLitterable(const CoordsXYZ& mapPos)
     {
         if (!MapIsLocationOwned(mapPos))

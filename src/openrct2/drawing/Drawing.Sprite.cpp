@@ -7,6 +7,7 @@
  * OpenRCT2 is licensed under the GNU General Public License version 3.
  *****************************************************************************/
 
+#include "../platform/AmigaTrace.h"
 #include "Drawing.Sprite.h"
 
 #include "../Context.h"
@@ -797,7 +798,7 @@ static std::optional<PaletteMap> FASTCALL GfxDrawSpriteGetPalette(ImageId imageI
     return paletteMap;
 }
 
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
 uint32_t gDrawSpriteStat[4] = {}; // sprite draw calls, sprites reaching the blitter, clipped pixel area, remapped/blended
 #endif
 
@@ -805,7 +806,7 @@ void FASTCALL GfxDrawSpriteSoftware(RenderTarget& rt, const ImageId imageId, con
 {
     if (imageId.HasValue())
     {
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
         gDrawSpriteStat[0]++;
 #endif
         auto palette = GfxDrawSpriteGetPalette(imageId);
@@ -1004,7 +1005,7 @@ void FASTCALL GfxDrawSpritePaletteSetSoftware(
     dest_pointer += (zoomLevel.ApplyInversedTo(rt.WorldWidth()) + rt.pitch) * dest_start_y + dest_start_x;
 
     DrawSpriteArgs args(imageId, paletteMap, *g1, source_start_x, source_start_y, width, height, dest_pointer);
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
     gDrawSpriteStat[1]++;
     gDrawSpriteStat[2] += static_cast<uint32_t>(width * height);
     if (imageId.HasPrimary() || imageId.IsBlended())

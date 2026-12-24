@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include "../platform/AmigaTrace.h"
 #include "../core/Money.hpp"
 #include "../drawing/FilterPaletteIds.h"
 #include "../drawing/ImageId.hpp"
@@ -246,8 +247,7 @@ extern uint32_t gPaintProfUs[13];
 extern uint32_t gPaintProfN[13];
 extern uint32_t gPaintSurfaceStat[4]; // surface paints, ground below target, tiles culled above target, entries added
 extern bool gPaintProfEnabled;
-#ifdef __amigaos__
-    #include "../platform/AmigaTrace.h"
+#ifdef OPENRCT2_AMIGA_PAINT
 struct PaintProfScope
 {
     unsigned t0 = 0;

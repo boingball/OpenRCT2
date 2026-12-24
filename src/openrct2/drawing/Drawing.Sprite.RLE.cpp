@@ -15,9 +15,8 @@
 
 using namespace OpenRCT2::Drawing;
 
-#if defined(__amigaos__) || defined(OPENRCT2_RLE_FAST)
-    #ifdef __amigaos__
-extern "C" int amiga_env_flag(const char* name);
+#if defined(OPENRCT2_AMIGA_PAINT) || defined(OPENRCT2_RLE_FAST)
+    #ifdef OPENRCT2_AMIGA_PAINT
 static bool amiga_rle_fast_off()
 {
     return amiga_env_flag("OPENRCT2_NO_RLE_FAST") != 0;
@@ -155,7 +154,7 @@ static void FASTCALL DrawRLESpriteMinify(RenderTarget& rt, const DrawSpriteArgs&
                     std::memcpy(dst, src, numPixels);
                 }
             }
-#if defined(__amigaos__) || defined(OPENRCT2_RLE_FAST) // OPENRCT2_RLE_FAST: spike/rle/harness.cpp checks it natively
+#if defined(OPENRCT2_AMIGA_PAINT) || defined(OPENRCT2_RLE_FAST) // OPENRCT2_RLE_FAST: spike/rle/harness.cpp checks it natively
             else if constexpr (TBlendOp == (kBlendTransparent | kBlendSrc) && TZoom == 0)
             {
                 // OPENRCT2_NO_RLE_FAST=1 falls back to the generic per-pixel loop (bisecting a freeze on Emu68).

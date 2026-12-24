@@ -304,7 +304,7 @@ namespace OpenRCT2
     static void ShiftRedraw(RenderTarget& rt, int32_t left, int32_t top, int32_t right, int32_t bottom)
     {
         WindowDrawAll(rt, left, top, right, bottom);
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
         if (right > left && bottom > top)
             DrawingEngineCopyRect(left, top, right - left, bottom - top, 0, 0);
 #endif
@@ -451,7 +451,7 @@ namespace OpenRCT2
             if (left >= right || top >= bottom)
                 continue;
 
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
             if (amiga_paint_log_armed && amiga_env_flag("OPENRCT2_PAINT_LOG"))
             {
                 AMIGA_TRACE((std::string("shift: transparent window class ") + std::to_string(static_cast<int>(w->classification))
@@ -940,7 +940,7 @@ namespace OpenRCT2
         }
         else if (useMultithreading == false && _paintJobs != nullptr)
         {
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
             // Do not destroy worker tasks/TLS/allocator state in a live paint
             // when the option changes. Drain and park them; OFF still runs
             // all subsequent paint work on the caller. Re-enabling reuses
@@ -958,7 +958,7 @@ namespace OpenRCT2
             useParallelDrawing = true;
         }
 
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
         // OPENRCT2_PAINT_COLUMN=64 or 128 paints in columns of that many world pixels instead of 32. Each column is
         // still generated as 32 px tile walks (Paint.cpp), but a tile shared by neighbouring walks is set up once per
         // column instead of once per walk. Columns stay aligned in world space, so a region sorts the same in every
@@ -1046,7 +1046,7 @@ namespace OpenRCT2
         {
             _paintJobs->Join();
         }
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
         {
             // OPENRCT2_PAINT_LOG: one trace line per viewport paint (rect, columns, ms) for the first 600 paints.
             static const bool logPaints = amiga_env_flag("OPENRCT2_PAINT_LOG") != 0;
@@ -1068,7 +1068,7 @@ namespace OpenRCT2
         gViewportPaintStat[3] += Platform::GetTicks() - tDraw;
         gViewportPaintStat[4] += static_cast<uint32_t>(_paintColumns.size());
         sArrangeMs = 0;
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
         {
             static bool init = false;
             if (!init)
@@ -1858,7 +1858,7 @@ namespace OpenRCT2
         }
         invalidRect.point1 += viewportScreenPos;
         invalidRect.point2 += viewportScreenPos;
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
         if (Config::Get().general.solidWindows)
         {
             // Nothing behind an opaque window can show, so a moving guest under the scenario window must not cost
@@ -2071,13 +2071,6 @@ namespace OpenRCT2
 
         *side = MapGetTileSide(*mapCoords);
         return mapCoords->toTileStart();
-    }
-
-    ScreenCoordsXY Translate3DTo2DWithZ(int32_t rotation, const CoordsXYZ& pos)
-    {
-        auto rotated = pos.rotate(rotation);
-        // Use right shift to avoid issues like #9301
-        return ScreenCoordsXY{ rotated.y - rotated.x, ((rotated.x + rotated.y) >> 1) - pos.z };
     }
 
     /**

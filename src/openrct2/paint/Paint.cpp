@@ -309,7 +309,7 @@ static PaintStruct* CreateNormalPaintStructHeight(
     return ps;
 }
 
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
 // Wide paint columns (OPENRCT2_PAINT_COLUMN, see Viewport.cpp) are generated as several 32 px tile walks into one
 // session. Neighbouring walks share most of their tiles (a tile is 64 px wide on screen and every walk also visits
 // its neighbours), so each tile and each tile's entities are set up once per session: this table remembers which.
@@ -387,7 +387,7 @@ void PaintSessionGenerateRotate(PaintSession& session, int32_t worldX)
     }
     mapTile = mapTile.toTileStart();
 
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
     // Rows below the viewport that can still reach into it: bounded by the tallest thing along this column (per
     // 16x16-tile region, plus sprite overhang) instead of the theoretical maximum. Cuts the tile walk by half or more.
     constexpr CoordsXY nextVerticalTileEarly = CoordsXY{ 32, 32 }.rotate(direction);
@@ -451,7 +451,7 @@ void PaintSessionGenerateRotate(PaintSession& session, int32_t worldX)
 template<uint8_t direction>
 static void PaintSessionGenerateColumns(PaintSession& session)
 {
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
     // A column wider than one 32 px tile walk: walk each 32 px strip, setting every tile up only once.
     const int32_t left = floor2(session.rt.WorldX(), 32);
     const int32_t right = session.rt.WorldX() + session.rt.WorldWidth();
@@ -845,7 +845,7 @@ static inline void PaintAttachedPS(RenderTarget& rt, PaintStruct* ps, ViewportFl
         }
         else
         {
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
             GfxDrawSpriteSoftware(rt, imageId, screenCoords); // the only engine on the Amiga; skips two virtual hops
 #else
             GfxDrawSprite(rt, imageId, screenCoords);
@@ -877,7 +877,7 @@ static inline void PaintDrawStruct(PaintSession& session, PaintStruct* ps)
     }
     else
     {
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
         GfxDrawSpriteSoftware(session.rt, imageId, screenPos); // the only engine on the Amiga; skips two virtual hops
 #else
         GfxDrawSprite(session.rt, imageId, screenPos);
