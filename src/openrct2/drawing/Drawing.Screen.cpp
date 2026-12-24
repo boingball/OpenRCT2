@@ -14,6 +14,7 @@
 #include "../interface/ScreenCoords.hpp"
 #include "NewDrawing.h"
 #include "Palette.h"
+#include "../paint/PaintTileCache.h"
 
 namespace OpenRCT2::Drawing
 {
@@ -23,6 +24,7 @@ namespace OpenRCT2::Drawing
      */
     void GfxInvalidateScreen()
     {
+        PaintTileCache::InvalidateAll(); // settings, colours or the park changed
         GfxSetDirtyBlocks({ { 0, 0 }, { ContextGetWidth(), ContextGetHeight() } });
     }
 

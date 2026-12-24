@@ -197,7 +197,9 @@ PaintSession* Painter::CreateSession(RenderTarget& rt, ViewportFlags viewFlags, 
     session->Flags = 0;
     session->CurrentRotation = rotation;
 
-    std::fill(std::begin(session->Quadrants), std::end(session->Quadrants), nullptr);
+    // The quadrants are empty: ReleaseSession() clears the few that were used.
+    session->TileRecorder = nullptr;
+    session->UseTileCache = false;
     session->PaintHead = nullptr;
     session->LastPS = nullptr;
     session->LastAttachedPS = nullptr;
@@ -220,6 +222,9 @@ void Painter::ReleaseSession(PaintSession* session)
     PROFILED_FUNCTION();
 
     session->paintEntries.clear();
+    if (session->QuadrantBackIndex <= session->QuadrantFrontIndex)
+        std::fill(
+            session->Quadrants + session->QuadrantBackIndex, session->Quadrants + session->QuadrantFrontIndex + 1, nullptr);
 
     _freePaintSessions.push_back(session);
 }

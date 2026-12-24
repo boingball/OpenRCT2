@@ -19,6 +19,7 @@
 #include "../../world/tile_element/WallElement.h"
 #include "Paint.TileElement.h"
 #include "Paint.Wall.h"
+#include "../PaintTileCache.h"
 
 using namespace OpenRCT2;
 using namespace OpenRCT2::Drawing;
@@ -132,6 +133,8 @@ static void PaintWallWall(
 {
     PROFILED_FUNCTION();
 
+    if (wallEntry.flags2.has(WallSceneryFlag2::isAnimated))
+        PaintMarkTileAnimated(session);
     auto frameNum = wallEntry.flags2.has(WallSceneryFlag2::isAnimated) ? (getGameState().currentTicks & 7) * 2 : 0;
     auto imageIndex = wallEntry.image + imageOffset + frameNum;
     PaintAddImageAsParent(session, imageTemplate.WithIndex(imageIndex), offset, boundBox);

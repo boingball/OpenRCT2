@@ -14,6 +14,7 @@
 #include "../../support/WoodenSupports.hpp"
 #include "../../tile_element/Segment.h"
 #include "../../track/Support.h"
+#include "../../PaintTileCache.h"
 
 using namespace OpenRCT2;
 
@@ -520,6 +521,7 @@ static void PaintRiverRapidsTrackWaterfall(
 {
     ImageId imageId;
 
+    PaintMarkTileAnimated(session);
     uint16_t frameNum = (getGameState().currentTicks / 2) & 7;
 
     if (direction & 1)
@@ -591,6 +593,7 @@ static void PaintRiverRapidsTrackRapids(
 {
     ImageId imageId;
 
+    PaintMarkTileAnimated(session);
     uint16_t frameNum = (getGameState().currentTicks / 2) & 7;
 
     if (direction & 1)
@@ -643,6 +646,7 @@ static void PaintRiverRapidsTrackWhirlpool(
 {
     ImageId imageId;
 
+    PaintMarkTileAnimated(session);
     uint8_t frameNum = (getGameState().currentTicks / 4) % 16;
 
     if (direction & 1)

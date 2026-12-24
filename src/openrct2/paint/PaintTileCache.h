@@ -25,9 +25,13 @@
  * What it takes from its neighbours (cliffs, water edges, smoothing) is covered by InvalidateTile(). Tiles that change
  * by the clock or with a vehicle mark themselves with PaintMarkTileAnimated() and are never stored.
  */
+namespace OpenRCT2
+{
+    struct Viewport;
+}
+
 namespace OpenRCT2::PaintTileCache
 {
-    struct Entry;
 
     // Filled in by the painting code while a tile is being recorded.
     struct Recorder

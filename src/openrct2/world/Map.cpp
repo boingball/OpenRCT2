@@ -27,6 +27,7 @@
 #include "../entity/Staff.h"
 #include "../interface/Cursors.h"
 #include "../interface/Viewport.h"
+#include "../paint/PaintTileCache.h"
 #include "../object/LargeSceneryEntry.h"
 #include "../object/SmallSceneryEntry.h"
 #include "../profiling/Profiling.h"
@@ -127,6 +128,7 @@ namespace OpenRCT2
 
     void SetTileElements(GameState_t& gameState, std::vector<TileElement>&& tileElements)
     {
+        PaintTileCache::InvalidateAll();
         gameState.tileElements = std::move(tileElements);
         _tileIndex = TilePointerIndex<TileElement>(
             kMaximumMapSizeTechnical, gameState.tileElements.data(), gameState.tileElements.size());
@@ -1700,6 +1702,7 @@ namespace OpenRCT2
 
     static void MapInvalidateTileUnderZoom(int32_t x, int32_t y, int32_t z0, int32_t z1, ZoomLevel maxZoom)
     {
+        PaintTileCache::InvalidateTile({ x, y });
         if (gOpenRCT2Headless)
             return;
 
@@ -1749,6 +1752,7 @@ namespace OpenRCT2
 
     void MapInvalidateRegion(const CoordsXY& mins, const CoordsXY& maxs)
     {
+        PaintTileCache::InvalidateAll();
         int32_t x0 = mins.x + 16;
         int32_t y0 = mins.y + 16;
         int32_t x1 = maxs.x + 16;

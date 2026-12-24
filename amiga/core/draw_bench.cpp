@@ -19,6 +19,7 @@
 #include <openrct2/interface/WindowBase.h>
 #include <openrct2/paint/Paint.h>
 #include <openrct2/ui/UiContext.h>
+#include <openrct2/paint/PaintTileCache.h>
 #include <openrct2/scenario/Scenario.h>
 #include <openrct2/world/Map.h>
 #include <openrct2/world/ParkData.h>
@@ -315,6 +316,11 @@ int main(int argc, char** argv)
         std::printf(
             "%d frames, %u guests: tick %.3f ms, draw %.3f ms a frame; %u viewport paints, %u columns; pictures %08x\n", frames,
             state.park.numGuestsInPark, tickMs / frames, drawMs / frames, gViewportPaintStat[0], gViewportPaintStat[4], all);
+const auto& cache = PaintTileCache::GetStats();
+        std::printf(
+            "tile cache: %u hits, %u culled, %u recorded, %u animated, %u flushes, %u mismatches, %u KB\n", cache.hits,
+            cache.culled, cache.recorded, cache.animated, cache.flushes, cache.mismatches,
+            static_cast<unsigned>(cache.bytes / 1024));
 #if defined(__linux__)
         if (profFile != nullptr)
         {

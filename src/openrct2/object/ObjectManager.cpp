@@ -9,6 +9,7 @@
 
 #include "ObjectManager.h"
 #include "ObjectFactory.h"
+#include "../paint/PaintTileCache.h"
 #include "../drawing/Image.h"
 
 #include "../Context.h"
@@ -832,6 +833,7 @@ namespace OpenRCT2
 
         void ResetTypeToRideEntryIndexMap()
         {
+            PaintTileCache::InvalidateAll(); // every change to the loaded objects ends here
             // Clear all ride objects
             for (auto& v : _rideTypeToObjectMap)
             {

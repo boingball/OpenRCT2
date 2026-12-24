@@ -20,6 +20,7 @@
 #include "Paint.SmallScenery.h"
 #include "Paint.TileElement.h"
 #include "Segment.h"
+#include "../PaintTileCache.h"
 
 using namespace OpenRCT2;
 using namespace OpenRCT2::Drawing;
@@ -214,6 +215,7 @@ static void PaintSmallSceneryBody(
 
     if (sceneryEntry->flags.has(SmallSceneryFlag::isAnimated))
     {
+        PaintMarkTileAnimated(session);
         const auto currentTicks = getGameState().currentTicks;
 
         if (sceneryEntry->flags.has(SmallSceneryFlag::isVisibleWhenZoomed) || (session.rt.zoom_level <= ZoomLevel{ 1 }))

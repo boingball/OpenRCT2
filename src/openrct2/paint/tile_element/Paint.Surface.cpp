@@ -1003,7 +1003,7 @@ void PaintSurface(PaintSession& session, uint8_t direction, uint16_t height, con
     {
         const int32_t screenMinY = Translate3DTo2DWithZ(rotation, { session.SpritePosition, 0 }).y;
         const int32_t top = screenMinY - std::max<int32_t>(tileElement.getClearanceZ(), tileElement.getWaterHeight()) - 32;
-        surfaceBelowTarget = top >= session.rt.WorldY() + session.rt.WorldHeight();
+        surfaceBelowTarget = session.TileRecorder == nullptr && top >= session.rt.WorldY() + session.rt.WorldHeight();
         gPaintSurfaceStat[0]++;
         if (surfaceBelowTarget)
             gPaintSurfaceStat[1]++;

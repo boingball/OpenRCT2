@@ -32,6 +32,7 @@
 #include "../object/SmallSceneryEntry.h"
 #include "../object/WallSceneryEntry.h"
 #include "../paint/Paint.h"
+#include "../paint/PaintTileCache.h"
 #include "../profiling/Profiling.h"
 #include "../ride/Ride.h"
 #include "../ride/RideData.h"
@@ -980,11 +981,15 @@ namespace OpenRCT2
         // Trace-gated paint profile (paints, generate ms, sort ms, draw ms, columns); printed with the gfx line.
         const uint32_t tFill = Platform::GetTicks();
 
+        const bool useTileCache = PaintTileCache::BeginPaint(
+            *viewport, worldRT, worldRT.zoom_level.ApplyTo(columnWidth));
+
         // Generate and sort columns.
         for (int32_t x = alignedX; x < rightBorder; x += columnWidth)
         {
             PaintSession* session = PaintSessionAlloc(worldRT, viewport->flags, viewport->rotation);
             _paintColumns.push_back(session);
+            session->UseTileCache = useTileCache;
 
             RenderTarget& columnRT = session->rt;
             if (x >= columnRT.x)

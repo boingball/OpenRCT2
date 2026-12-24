@@ -18,6 +18,7 @@
 #include "../../support/WoodenSupports.h"
 #include "../../tile_element/Segment.h"
 #include "../../track/Support.h"
+#include "../../PaintTileCache.h"
 
 #include <iterator>
 
@@ -233,6 +234,7 @@ static void ChairliftPaintStationNeSw(
         imageId = session.TrackColours.WithIndex(SPR_FENCE_PICKET_SW);
         PaintAddImageAsParent(session, imageId, { 0, 0, height }, { { 30, 2, height + 4 }, { 1, 28, 27 } });
 
+        PaintMarkTileAnimated(session);
         imageId = session.TrackColours.WithIndex(chairlift_bullwheel_frames[ride.chairliftBullwheelRotation / 16384]);
         PaintAddImageAsParent(session, imageId, { 0, 0, height }, { { 14, 14, height + 4 }, { 4, 4, 19 } });
 
@@ -243,6 +245,7 @@ static void ChairliftPaintStationNeSw(
     }
     else if ((direction == 2 && isStart) || (direction == 0 && isEnd))
     {
+        PaintMarkTileAnimated(session);
         imageId = session.TrackColours.WithIndex(chairlift_bullwheel_frames[ride.chairliftBullwheelRotation / 16384]);
         PaintAddImageAsParent(session, imageId, { 0, 0, height }, { { 14, 14, height + 4 }, { 4, 4, 19 } });
 
@@ -323,6 +326,7 @@ static void ChairliftPaintStationSeNw(
     bool drawLeftColumn = true;
     if ((direction == 1 && isStart) || (direction == 3 && isEnd))
     {
+        PaintMarkTileAnimated(session);
         imageId = session.TrackColours.WithIndex(chairlift_bullwheel_frames[ride.chairliftBullwheelRotation / 16384]);
         PaintAddImageAsParent(session, imageId, { 0, 0, height }, { { 14, 14, height + 4 }, { 4, 4, 19 } });
 
@@ -336,6 +340,7 @@ static void ChairliftPaintStationSeNw(
         imageId = session.TrackColours.WithIndex(SPR_FENCE_PICKET_SE);
         PaintAddImageAsParent(session, imageId, { 0, 0, height }, { { 2, 30, height + 4 }, { 28, 1, 27 } });
 
+        PaintMarkTileAnimated(session);
         imageId = session.TrackColours.WithIndex(chairlift_bullwheel_frames[ride.chairliftBullwheelRotation / 16384]);
 
         auto bb = BoundBoxXYZ{ { 14, 14, height + 4 }, { 4, 4, 19 } };

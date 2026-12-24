@@ -30,6 +30,7 @@
 #include "TrackDesign.h"
 #include "TrackStyle.h"
 #include "ted/TrackElementDescriptor.h"
+#include "../paint/PaintTileCache.h"
 
 using namespace OpenRCT2;
 using namespace OpenRCT2::Drawing;
@@ -2016,6 +2017,8 @@ void PaintTrack(PaintSession& session, Direction direction, int32_t height, cons
         }
 
         const auto& rtd = GetRideTypeDescriptor(trackElement.getRideType());
+        if (!rtd.flags.has(RtdFlag::hasTrack) && !rtd.flags.has(RtdFlag::isShopOrFacility))
+            PaintMarkTileAnimated(session); // the ride's vehicles are painted with its tiles
         bool isInverted = trackElement.isInverted() && rtd.flags.has(RtdFlag::hasInvertedVariant);
         const auto trackDrawerEntry = getTrackDrawerEntry(rtd, isInverted, trackTypeIsCovered(trackType));
 

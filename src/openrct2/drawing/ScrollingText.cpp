@@ -24,6 +24,7 @@
 #include "Drawing.String.h"
 #include "NewDrawing.h"
 #include "TTF.h"
+#include "../paint/PaintTileCache.h"
 
 #include <cassert>
 #include <mutex>
@@ -1436,6 +1437,8 @@ static constexpr const int16_t* kScrollPositions[kMaxModes] = {
 
         if (session.rt.zoom_level > ZoomLevel{ 0 })
             return ImageId(SPR_SCROLLING_TEXT_DEFAULT);
+
+        PaintMarkTileAnimated(session); // the image is one of a few slots, soon used for another text
 
         _drawScrollNextIndex++;
         uint32_t scrollIndex = getMatchingOrOldest(formattedString, scroll, scrollingMode, colour);

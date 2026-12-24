@@ -12,12 +12,15 @@
 #include "../GameState.h"
 #include "../config/Config.h"
 #include "../drawing/LightFX.h"
+#include "../entity/PatrolArea.h"
 #include "../interface/Viewport.h"
-#include "../interface/Window.h"
+#include "../interface/WindowBase.h"
 #include "../platform/AmigaTrace.h"
 #include "../ride/Ride.h"
+#include "../ride/TrackDesign.h"
 #include "../world/Map.h"
 #include "../world/MapSelection.h"
+#include "../world/TileInspector.h"
 #include "../world/tile_element/EntranceElement.h"
 #include "../world/tile_element/TrackElement.h"
 #include "VirtualFloor.h"
@@ -143,6 +146,16 @@ namespace OpenRCT2::PaintTileCache
         return result;
     }
 
+    void* AllocateForRecorder(Recorder& recorder, size_t size)
+    {
+        if (!recorder.useArena)
+            return nullptr;
+        void* memory = Allocate(size);
+        if (memory == nullptr)
+            recorder.overflow = true;
+        return memory;
+    }
+
     static uint32_t TableIndex(int32_t tileX, int32_t tileY, int32_t columnParity)
     {
         return (((static_cast<uint32_t>(tileY) & (kTableSize - 1)) << kTableBits
@@ -181,7 +194,7 @@ namespace OpenRCT2::PaintTileCache
         const auto* mainWindow = WindowGetMain();
         if (mainWindow == nullptr || mainWindow->viewport != &viewport || config.multiThreading || columnWorldWidth != 32
             || worldRT.zoom_level < ZoomLevel{ 0 } || gTrackDesignSaveMode || gPaintBoundingBoxes || LightFx::IsAvailable()
-            || !gMapSelectFlags.isEmpty() || config.virtualFloorStyle != VirtualFloorStyles::off)
+            || !gMapSelectFlags.isEmpty() || VirtualFloorIsEnabled())
         {
             return false;
         }
