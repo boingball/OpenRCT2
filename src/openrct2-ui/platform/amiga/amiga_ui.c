@@ -55,7 +55,9 @@ static void screen_error(const char* stage, long code)
     amiga_trace(s_error);
 }
 static int s_mouseX = 0, s_mouseY = 0, s_buttons = 0;
-static ULONG s_palette[1 + 256 * 3 + 1];
+static ULONG s_palette[1 + 256 * 3 + 1];   /* what LoadRGB32 is given: only the colours that change */
+static unsigned char s_shownRGB[256 * 3];  /* what the screen shows */
+static int s_shownValid;                   /* 0: a new screen, nothing loaded yet */
 static Object* s_pointerObj = NULL;
 static struct BitMap* s_pointerBM = NULL;
 static int s_pointerShown = 1;
@@ -335,6 +337,7 @@ void amiga_ui_close(void)
     {
         CloseScreen(s_screen);
         s_screen = NULL;
+        s_shownValid = 0;
         amiga_trace("ui: screen closed");
     }
     free_aga();
@@ -347,17 +350,27 @@ int amiga_ui_is_open(void)
 
 void amiga_ui_set_palette(const unsigned char* rgb)
 {
-    int i;
+    /* Moving water cycles a few colours with every picture drawn. Loading all 256 means more than a thousand
+     * writes to chip memory, so only the run from the first to the last changed colour is sent. */
+    int first = 0, last = 255, i;
+    ULONG* out = s_palette;
     if (s_screen == NULL)
         return;
-    s_palette[0] = (256UL << 16) | 0;
-    for (i = 0; i < 256; i++)
+    if (s_shownValid)
     {
-        s_palette[1 + i * 3 + 0] = (ULONG)rgb[i * 3 + 0] * 0x01010101UL;
-        s_palette[1 + i * 3 + 1] = (ULONG)rgb[i * 3 + 1] * 0x01010101UL;
-        s_palette[1 + i * 3 + 2] = (ULONG)rgb[i * 3 + 2] * 0x01010101UL;
+        while (first < 256 && memcmp(rgb + first * 3, s_shownRGB + first * 3, 3) == 0)
+            first++;
+        if (first == 256)
+            return;
+        while (memcmp(rgb + last * 3, s_shownRGB + last * 3, 3) == 0)
+            last--;
     }
-    s_palette[1 + 256 * 3] = 0;
+    s_shownValid = 1;
+    memcpy(s_shownRGB + first * 3, rgb + first * 3, (size_t)(last - first + 1) * 3);
+    *out++ = ((ULONG)(last - first + 1) << 16) | (ULONG)first;
+    for (i = first * 3; i < (last + 1) * 3; i++)
+        *out++ = (ULONG)rgb[i] * 0x01010101UL;
+    *out = 0;
     LoadRGB32(&s_screen->ViewPort, s_palette);
 }
 
@@ -595,7 +608,7 @@ int amiga_ui_mouse(int* x, int* y)
 
 static int pen_luma(int pen)
 {
-    ULONG r = s_palette[1 + pen * 3 + 0] >> 24, g = s_palette[1 + pen * 3 + 1] >> 24, b = s_palette[1 + pen * 3 + 2] >> 24;
+    ULONG r = s_shownRGB[pen * 3 + 0], g = s_shownRGB[pen * 3 + 1], b = s_shownRGB[pen * 3 + 2];
     return (int)(r * 3 + g * 6 + b);
 }
 

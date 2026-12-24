@@ -54,7 +54,7 @@ namespace OpenRCT2::Drawing
             else
             {
                 float night = gDayNightCycle;
-                if (night >= 0 && Weather::gLightningFlash == 0)
+                if (night > 0 && Weather::gLightningFlash == 0) // at 0 the colour stays as it is
                 {
                     r = Lerp(r, SoftLight(r, 8), night);
                     g = Lerp(g, SoftLight(g, 8), night);
