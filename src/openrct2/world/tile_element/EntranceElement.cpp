@@ -79,8 +79,7 @@ namespace OpenRCT2
 
     const FootpathObject* EntranceElement::getLegacyPathEntry() const
     {
-        auto& objMgr = GetContext()->GetObjectManager();
-        return objMgr.GetLoadedObject<FootpathObject>(getLegacyPathEntryIndex());
+        return GetLoadedObjectDirect<FootpathObject>(getLegacyPathEntryIndex());
     }
 
     void EntranceElement::setLegacyPathEntryIndex(ObjectEntryIndex newPathType)
@@ -99,8 +98,7 @@ namespace OpenRCT2
 
     const FootpathSurfaceObject* EntranceElement::getSurfaceEntry() const
     {
-        auto& objMgr = GetContext()->GetObjectManager();
-        return objMgr.GetLoadedObject<FootpathSurfaceObject>(getSurfaceEntryIndex());
+        return GetLoadedObjectDirect<FootpathSurfaceObject>(getSurfaceEntryIndex());
     }
 
     void EntranceElement::setSurfaceEntryIndex(ObjectEntryIndex newIndex)

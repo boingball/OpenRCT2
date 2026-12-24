@@ -162,6 +162,8 @@ namespace OpenRCT2
     void ViewportsInvalidate(int32_t x, int32_t y, int32_t z0, int32_t z1, ZoomLevel maxZoom);
     void ViewportsInvalidate(const CoordsXYZ& pos, int32_t width, int32_t minHeight, int32_t maxHeight, ZoomLevel maxZoom);
     void ViewportsInvalidate(const ScreenRect& screenRect, ZoomLevel maxZoom = ZoomLevel{ -1 });
+    /** Marks where an entity is for repainting in every viewport that shows it. */
+    void ViewportsInvalidateEntity(const EntityBase& entity, ZoomLevel maxZoom);
     void ViewportUpdatePosition(WindowBase* window);
     void ViewportUpdateSmartFollowGuest(WindowBase* window, const Guest& peep);
     void ViewportRotateSingle(WindowBase* window, int32_t direction);

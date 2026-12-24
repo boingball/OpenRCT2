@@ -129,7 +129,8 @@ Other things worth knowing:
 ## Requirements
 
 - AmigaOS 3.2 (tested on 3.2.3); an RTG card with a Picasso96 or CyberGraphX driver and an 8-bit
-  640×480 mode (AGA/ECS-only machines are not supported).
+  640×480 mode, or the AGA chipset (`OpenRCT2-AGA` and `OpenRCT2-A1200`; `OpenRCT2-A1200-Low` for 640×256).
+  ECS and OCS machines are not supported.
 - 68040/68060, PiStorm (Emu68) or Vampire/Apollo. A 68020/030 runs it, slowly.
 - **Memory**: about **105 MB for a normal park** and **94 MB for Heide Park with 2,000 guests** —
   both measured as memory held from the system, which is now within a megabyte of what the game is

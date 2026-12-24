@@ -125,16 +125,6 @@ namespace OpenRCT2
         return nextFlags & PEEP_NEXT_FLAG_DIRECTION_MASK;
     }
 
-    bool Peep::getNextIsSloped() const
-    {
-        return nextFlags & PEEP_NEXT_FLAG_IS_SLOPED;
-    }
-
-    bool Peep::getNextIsSurface() const
-    {
-        return nextFlags & PEEP_NEXT_FLAG_IS_SURFACE;
-    }
-
     void Peep::setNextFlags(uint8_t next_direction, bool is_sloped, bool is_surface)
     {
         nextFlags = next_direction & PEEP_NEXT_FLAG_DIRECTION_MASK;
@@ -435,8 +425,7 @@ namespace OpenRCT2
 
     void Peep::updateSpriteBoundingBox()
     {
-        auto& objManager = GetContext()->GetObjectManager();
-        auto* animObj = objManager.GetLoadedObject<PeepAnimationsObject>(animationObjectIndex);
+        auto* animObj = GetLoadedObjectDirect<PeepAnimationsObject>(animationObjectIndex);
 
         const auto& spriteBounds = animObj->GetSpriteBounds(animationGroup, animationType);
         spriteData.width = spriteBounds.spriteWidth;
@@ -533,8 +522,7 @@ namespace OpenRCT2
 
     bool Peep::updateActionAnimation()
     {
-        auto& objManager = GetContext()->GetObjectManager();
-        auto* animObj = objManager.GetLoadedObject<PeepAnimationsObject>(animationObjectIndex);
+        auto* animObj = GetLoadedObjectDirect<PeepAnimationsObject>(animationObjectIndex);
 
         const PeepAnimation& peepAnimation = animObj->GetPeepAnimation(animationGroup, animationType);
         animationFrameNum++;
@@ -594,8 +582,7 @@ namespace OpenRCT2
 
     void Peep::updateWalkingAnimation()
     {
-        auto& objManager = GetContext()->GetObjectManager();
-        auto* animObj = objManager.GetLoadedObject<PeepAnimationsObject>(animationObjectIndex);
+        auto* animObj = GetLoadedObjectDirect<PeepAnimationsObject>(animationObjectIndex);
 
         walkingAnimationFrameNum++;
         const PeepAnimation& peepAnimation = animObj->GetPeepAnimation(animationGroup, animationType);
@@ -1496,21 +1483,6 @@ namespace OpenRCT2
         return false;
     }
 
-    bool Peep::isActionWalking() const
-    {
-        return action == PeepActionType::walking;
-    }
-
-    bool Peep::isActionIdle() const
-    {
-        return action == PeepActionType::idle;
-    }
-
-    bool Peep::isActionInterruptable() const
-    {
-        return isActionIdle() || isActionWalking();
-    }
-
     /**
      * Used to avoid peep action and animation triggers that cause them to stop moving and might put them at risk
      * of getting run over at level crossings, such as guests reading the map and entertainers performing.
@@ -1553,8 +1525,7 @@ namespace OpenRCT2
             invalidate();
             animationType = nextAnimationType;
 
-            auto& objManager = GetContext()->GetObjectManager();
-            auto* animObj = objManager.GetLoadedObject<PeepAnimationsObject>(animationObjectIndex);
+            auto* animObj = GetLoadedObjectDirect<PeepAnimationsObject>(animationObjectIndex);
 
             const auto& spriteBounds = animObj->GetSpriteBounds(animationGroup, nextAnimationType);
             spriteData.width = spriteBounds.spriteWidth;

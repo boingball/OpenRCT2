@@ -10,12 +10,15 @@
 
     #include "amiga_ui.h"
     #include "amiga_c2p8.h"
+    #include "amiga_rain.h"
 
     #include <cybergraphx/cybergraphics.h>
     #include <devices/inputevent.h>
     #include <graphics/displayinfo.h>
     #include <graphics/modeid.h>
+    #include <graphics/videocontrol.h>
     #include <intuition/intuition.h>
+    #include <intuition/intuitionbase.h>
     #include <intuition/pointerclass.h>
     #include <intuition/screens.h>
     #include <proto/cybergraphics.h>
@@ -42,6 +45,7 @@ static struct Screen* s_screen = NULL;
 static struct Window* s_window = NULL;
 static int s_width = 0, s_height = 0;
 static int use_aga(void);
+static int set_sprite_colours(void);
 static char s_error[256];
 
 const char* amiga_ui_error(void) { return s_error; }
@@ -57,11 +61,14 @@ static void screen_error(const char* stage, long code)
 static int s_mouseX = 0, s_mouseY = 0, s_buttons = 0;
 static ULONG s_palette[1 + 256 * 3 + 1];   /* what LoadRGB32 is given: only the colours that change */
 static unsigned char s_shownRGB[256 * 3];  /* what the screen shows */
+static unsigned char s_gameRGB[256 * 3];   /* the last palette the game asked for */
 static int s_shownValid;                   /* 0: a new screen, nothing loaded yet */
 static Object* s_pointerObj = NULL;
 static struct BitMap* s_pointerBM = NULL;
 static int s_pointerShown = 1;
 static struct BitMap* s_agaBitmap = NULL;
+static unsigned long s_chipWritten = 0; /* bytes the presenter wrote to Chip RAM */
+static int s_spriteBase = 16; /* palette entry the sprite colours start from */
 /* Chunky copy of what the Chip planes show; one byte per pixel, s_agaShadowPitch bytes per row. */
 static UBYTE* s_agaShadow = NULL;
 static int s_agaPitch = 0, s_agaPlaneSize = 0, s_agaShadowPitch = 0;
@@ -310,6 +317,7 @@ int amiga_ui_open(int width, int height, const char* title, int* outWidth, int* 
     if (s_agaBitmap)
     {
         int plane;
+        s_spriteBase = set_sprite_colours() ? 0 : 16;
         /* Intuition may have filled the backdrop. The chunky shadow must equal
          * the planes, so clear the planes to match the cleared shadow; the first
          * game frame repaints the whole screen anyway. */
@@ -325,6 +333,7 @@ int amiga_ui_open(int width, int height, const char* title, int* outWidth, int* 
 
 void amiga_ui_close(void)
 {
+    amiga_rain_close();
     if (s_window != NULL)
     {
         CloseWindow(s_window);
@@ -354,8 +363,21 @@ void amiga_ui_set_palette(const unsigned char* rgb)
      * writes to chip memory, so only the run from the first to the last changed colour is sent. */
     int first = 0, last = 255, i;
     ULONG* out = s_palette;
+    unsigned char withSprites[256 * 3];
     if (s_screen == NULL)
         return;
+    if (s_agaBitmap && s_spriteBase == 0)
+    {
+        static const unsigned char pens[3] = { AMIGA_RAIN_PEN_2, AMIGA_RAIN_PEN_3, AMIGA_RAIN_PEN_4 };
+        memcpy(withSprites, rgb, sizeof withSprites);
+        for (i = 0; i < 3; i++)
+            memcpy(withSprites + pens[i] * 3, rgb + amiga_rain_colour() * 3, 3);
+        memset(withSprites + AMIGA_POINTER_FILL * 3, 0, 3);
+        memset(withSprites + AMIGA_POINTER_BLACK * 3, 0, 3);
+        memset(withSprites + AMIGA_POINTER_WHITE * 3, 255, 3);
+        rgb = withSprites;
+    }
+    memcpy(s_gameRGB, rgb, sizeof s_gameRGB);
     if (s_shownValid)
     {
         while (first < 256 && memcmp(rgb + first * 3, s_shownRGB + first * 3, 3) == 0)
@@ -388,6 +410,13 @@ void amiga_ui_set_palette(const unsigned char* rgb)
  * the rows straight into the 8-bit framebuffer. The direct path is opt-in (env OPENRCT2_BLIT=direct): a
  * PiStorm/Emu68 tester saw the game hang during loading with it, so it stays an experiment until measured. */
 static int s_blitMethod = -1;
+
+unsigned long amiga_ui_chip_written(void)
+{
+    const unsigned long bytes = s_chipWritten;
+    s_chipWritten = 0;
+    return bytes;
+}
 
 int amiga_ui_blit_method(void)
 {
@@ -436,7 +465,7 @@ void amiga_ui_blit(const unsigned char* src, int srcPitch, int x, int y, int w, 
         int plane;
         for (plane = 0; plane < 8; ++plane) chip[plane] = s_agaBitmap->Planes[plane];
         WaitBlit();
-        amiga_c2p8_update(src, srcPitch, s_agaShadow, s_agaShadowPitch, chip, s_agaPitch, x, y, w, h);
+        s_chipWritten += 32UL * amiga_c2p8_update(src, srcPitch, s_agaShadow, s_agaShadowPitch, chip, s_agaPitch, x, y, w, h);
         return;
     }
     if (s_blitMethod < 0)
@@ -453,6 +482,36 @@ void amiga_ui_blit(const unsigned char* src, int srcPitch, int x, int y, int w, 
         s_blitMethod = 0; /* bitmap not lockable as 8-bit chunky: fall back for good */
     }
     WriteChunkyPixels(s_window->RPort, x, y, x + w - 1, y + h - 1, (UBYTE*)src, srcPitch);
+}
+
+int amiga_ui_weather_begin(int colour)
+{
+    static int failed = 0;
+    if (s_agaBitmap == NULL || s_spriteBase != 0 || s_window == NULL)
+        return 0;
+    if (amiga_rain_is_open() && amiga_rain_colour() != colour)
+        amiga_rain_close();
+    if (!amiga_rain_is_open())
+    {
+        if (failed || !amiga_rain_open(s_screen, s_height, colour))
+        {
+            failed = 1;
+            return 0;
+        }
+        amiga_ui_set_palette(s_gameRGB); /* the drops' colour may be new */
+    }
+    amiga_rain_begin();
+    return 1;
+}
+
+void amiga_ui_weather_end(void)
+{
+    s_chipWritten += amiga_rain_end();
+}
+
+void amiga_ui_weather_off(void)
+{
+    amiga_rain_close();
 }
 
 int amiga_ui_poll(amiga_ui_event* ev)
@@ -561,6 +620,11 @@ int amiga_ui_poll(amiga_ui_event* ev)
             case IDCMP_INACTIVEWINDOW:
                 ev->type = AMIGA_UI_EV_ACTIVE;
                 ev->code = 0;
+                /* A message printed while the game starts opens the shell's output window on the Workbench behind
+                 * us, and that takes the keyboard and mouse away: take them back. */
+                if (IntuitionBase->FirstScreen == s_screen && IntuitionBase->ActiveWindow != NULL
+                    && IntuitionBase->ActiveWindow->WScreen != s_screen)
+                    ActivateWindow(s_window);
                 break;
             default:
                 handled = 0;
@@ -604,12 +668,28 @@ int amiga_ui_mouse(int* x, int* y)
 /* ---- pointer shapes ------------------------------------------------------------------------------
  * The game's tool cursors are 32x32 two-colour bitmaps; intuition's pointerclass (V39+) shows pointers up to
  * 64 px wide. Pointer colour n (1..3) is screen pen 16+n, which on our 8-bit screen holds whatever the game
- * palette has there, so the darkest of the three pens draws the black parts and the lightest the white parts. */
+ * palette has there, so the darkest of the three pens draws the black parts and the lightest the white parts.
+ * On AGA pens 1 to 3 are ours and hold black and white. Pointers there are always 64 pixels wide, because all
+ * sprites share one fetch width and the weather sprites need the widest. */
 
 static int pen_luma(int pen)
 {
     ULONG r = s_shownRGB[pen * 3 + 0], g = s_shownRGB[pen * 3 + 1], b = s_shownRGB[pen * 3 + 2];
     return (int)(r * 3 + g * 6 + b);
+}
+
+/* Sprite colours from palette entries 1-15 (pointer and even sprites) and 241-255 (odd sprites) instead of 17-31. The game never draws with entries 1-9 and 246-254, so the pointer gets a real black and white and the
+ * weather sprites colours of their own. Lores sprite pixels: four weather sprites then nearly span the screen, and a
+ * pointer has the same proportions as on a PC. */
+static int set_sprite_colours(void)
+{
+    struct TagItem tags[] = { { VTAG_SPEVEN_BASE_SET, 0 }, { VTAG_SPODD_BASE_SET, AMIGA_RAIN_ODD_BASE },
+        { VTAG_SPRITERESN_SET, SPRITERESN_140NS }, { TAG_DONE, 0 } };
+    if (VideoControl(s_screen->ViewPort.ColorMap, tags) != 0)
+        return 0;
+    MakeScreen(s_screen);
+    RethinkDisplay();
+    return 1;
 }
 
 static void set_window_pointer(Object* pointer)
@@ -626,11 +706,17 @@ int amiga_ui_set_pointer(const unsigned char* data, const unsigned char* mask, i
     if (s_window == NULL || w <= 0 || h <= 0 || w > 64 || h > 64)
         return 0;
     {
-        int l1 = pen_luma(17), l2 = pen_luma(18), l3 = pen_luma(19);
+        const int base = s_agaBitmap ? s_spriteBase : 16;
+        int l1 = pen_luma(base + 1), l2 = pen_luma(base + 2), l3 = pen_luma(base + 3);
         blackPen = (l1 <= l2 && l1 <= l3) ? 1 : (l2 <= l3) ? 2 : 3;
         whitePen = (l1 >= l2 && l1 >= l3) ? 1 : (l2 >= l3) ? 2 : 3;
         if (whitePen == blackPen)
             whitePen = blackPen == 1 ? 2 : 1;
+        if (base == 0)
+        {
+            blackPen = AMIGA_POINTER_BLACK;
+            whitePen = AMIGA_POINTER_WHITE;
+        }
     }
     bm = AllocBitMap(w, h, 2, BMF_CLEAR | BMF_DISPLAYABLE, NULL);
     if (bm == NULL)
@@ -652,7 +738,7 @@ int amiga_ui_set_pointer(const unsigned char* data, const unsigned char* mask, i
     }
     const struct TagItem pointerTags[] = {
         { POINTERA_BitMap, (ULONG)bm }, { POINTERA_XOffset, (ULONG)-hotX }, { POINTERA_YOffset, (ULONG)-hotY },
-        { POINTERA_WordWidth, (ULONG)((w + 15) / 16) }, { POINTERA_XResolution, POINTERXRESN_SCREENRES },
+        { POINTERA_WordWidth, (ULONG)(s_agaBitmap ? 4 : (w + 15) / 16) }, { POINTERA_XResolution, s_agaBitmap ? POINTERXRESN_140NS : POINTERXRESN_SCREENRES },
         { POINTERA_YResolution, POINTERYRESN_SCREENRES }, { TAG_DONE, 0 }
     };
     obj = NewObjectA(NULL, (STRPTR)"pointerclass", pointerTags);

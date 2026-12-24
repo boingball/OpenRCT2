@@ -10,16 +10,21 @@
 #include <openrct2/PlatformEnvironment.h>
 #include <openrct2/audio/AudioContext.h>
 #include <openrct2/config/Config.h>
+#include <openrct2/core/DataSerialiser.h>
+#include <openrct2/core/MemoryStream.h>
 #include <openrct2/drawing/Palette.h>
 #include <openrct2/drawing/X8DrawingEngine.h>
 #include <openrct2/entity/EntityList.h>
 #include <openrct2/entity/Guest.h>
+#include <openrct2/entity/Litter.h>
+#include <openrct2/entity/Staff.h>
 #include <openrct2/interface/Viewport.h>
 #include <openrct2/interface/Window.h>
 #include <openrct2/interface/WindowBase.h>
 #include <openrct2/paint/Paint.h>
 #include <openrct2/ui/UiContext.h>
 #include <openrct2/paint/PaintTileCache.h>
+#include <openrct2/ride/Vehicle.h>
 #include <openrct2/scenario/Scenario.h>
 #include <openrct2/world/Map.h>
 #include <openrct2/world/ParkData.h>
@@ -134,6 +139,25 @@ namespace
                 }
         std::printf("busiest block: tile %d,%d scores %d\n", result.x / 32, result.y / 32, best);
         return result;
+    }
+
+    uint32_t entitiesFingerprint()
+    {
+        MemoryStream buffer;
+        DataSerialiser ds(true, buffer);
+        for (auto* e : EntityList<Guest>())
+            e->serialise(ds);
+        for (auto* e : EntityList<Staff>())
+            e->serialise(ds);
+        for (auto* e : EntityList<Vehicle>())
+            e->serialise(ds);
+        for (auto* e : EntityList<Litter>())
+            e->serialise(ds);
+        uint32_t h = 2166136261u;
+        const auto* bytes = static_cast<const uint8_t*>(buffer.GetData());
+        for (size_t i = 0; i < buffer.GetLength(); i++)
+            h = (h ^ bytes[i]) * 16777619u;
+        return h;
     }
 
     int envInt(const char* name, int fallback)
@@ -313,6 +337,8 @@ int main(int argc, char** argv)
                 }
             }
         }
+        // Every guest, vehicle and so on, seen or not: a faster simulation must not change any of it.
+        std::printf("entities %08x\n", entitiesFingerprint());
         std::printf(
             "%d frames, %u guests: tick %.3f ms, draw %.3f ms a frame; %u viewport paints, %u columns; pictures %08x\n", frames,
             state.park.numGuestsInPark, tickMs / frames, drawMs / frames, gViewportPaintStat[0], gViewportPaintStat[4], all);

@@ -251,6 +251,31 @@ namespace OpenRCT2
         }
     }
 
+    void ViewportsInvalidateEntity(const EntityBase& entity, const ZoomLevel maxZoom)
+    {
+        const CoordsXYZ pos{ entity.x, entity.y, entity.z };
+        const auto& size = entity.spriteData;
+        for (const auto& vp : _viewports)
+        {
+            if (!vp.isVisible || vp.zoom > maxZoom)
+                continue;
+
+            const auto centre = Translate3DTo2DWithZ(vp.rotation, pos);
+            const int32_t left = centre.x - size.width, right = centre.x + size.width;
+            const int32_t top = centre.y - size.heightMin, bottom = centre.y + size.heightMax;
+            const int32_t zoom = static_cast<int8_t>(vp.zoom);
+            if (zoom >= 0)
+            {
+                // Most of a park is out of view: the same test as in ViewportInvalidate, made in map coordinates.
+                const int32_t x = vp.viewPos.x, y = vp.viewPos.y;
+                if (left - x >= vp.width << zoom || top - y >= vp.height << zoom || right - x < 1 << zoom
+                    || bottom - y < 1 << zoom)
+                    continue;
+            }
+            ViewportInvalidate(&vp, ScreenRect{ { left, top }, { right, bottom } });
+        }
+    }
+
     void ViewportsInvalidate(const ScreenRect& screenRect, const ZoomLevel maxZoom)
     {
         for (auto& vp : _viewports)

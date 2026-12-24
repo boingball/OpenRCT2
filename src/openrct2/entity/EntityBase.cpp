@@ -51,7 +51,7 @@ namespace OpenRCT2
                 break;
         }
 
-        ViewportsInvalidate(getLocation(), spriteData.width, spriteData.heightMin, spriteData.heightMax, maxZoom);
+        ViewportsInvalidateEntity(*this, maxZoom);
     }
 
     void EntityBase::serialise(DataSerialiser& stream)

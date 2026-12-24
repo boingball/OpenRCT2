@@ -1400,8 +1400,7 @@ namespace OpenRCT2
 
     static money64 getItemValue(const ShopItemDescriptor& shopItemDescriptor)
     {
-        auto& objManager = GetContext()->GetObjectManager();
-        auto* climateObj = objManager.GetLoadedObject<ClimateObject>(0);
+        auto* climateObj = GetLoadedObjectDirect<ClimateObject>(0);
         if (climateObj == nullptr)
             return shopItemDescriptor.BaseValue;
 
@@ -6772,8 +6771,7 @@ namespace OpenRCT2
         if (isActionInterruptable())
             action = PeepActionType::walking;
 
-        auto& objManager = GetContext()->GetObjectManager();
-        auto* animObj = objManager.GetLoadedObject<PeepAnimationsObject>(animationObjectIndex);
+        auto* animObj = GetLoadedObjectDirect<PeepAnimationsObject>(animationObjectIndex);
 
         peepFlags.unset(PeepFlag::slowWalk);
         if (animObj->IsSlowWalking(new_sprite_type))
@@ -7162,8 +7160,7 @@ namespace OpenRCT2
         peep->favouriteRide = RideId::GetNull();
         peep->favouriteRideRating = 0;
 
-        auto& objManager = GetContext()->GetObjectManager();
-        auto* animObj = objManager.GetLoadedObject<PeepAnimationsObject>(peep->animationObjectIndex);
+        auto* animObj = GetLoadedObjectDirect<PeepAnimationsObject>(peep->animationObjectIndex);
 
         const auto& spriteBounds = animObj->GetSpriteBounds(peep->animationGroup, peep->animationType);
         peep->spriteData.width = spriteBounds.spriteWidth;

@@ -42,6 +42,14 @@ void amiga_ui_set_palette(const unsigned char* rgb);
 void amiga_ui_blit(const unsigned char* src, int srcPitch, int x, int y, int w, int h);
 /* 2 = AGA planar, 1 = direct RTG copy, 0 = WriteChunkyPixels, -1 = not decided yet */
 int amiga_ui_blit_method(void);
+/* Bytes written to Chip RAM for AGA pictures and weather since the last call. */
+unsigned long amiga_ui_chip_written(void);
+
+/* Weather on hardware sprites, AGA screen only. begin returns 0 when that is not possible and the caller has to paint
+ * the drops into the picture; colour is their palette entry. Between begin and end: amiga_rain_pattern(). */
+int amiga_ui_weather_begin(int colour);
+void amiga_ui_weather_end(void);
+void amiga_ui_weather_off(void);
 
 /* Non-blocking; returns 1 when an event was written. */
 int amiga_ui_poll(amiga_ui_event* ev);

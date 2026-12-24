@@ -1282,6 +1282,222 @@ namespace OpenRCT2::PathFinding
     }
 
     /**
+     * PeepPathfindHeuristicSearch for guests: visits the same tiles in the same order with the same limits and finds
+     * the same score and step count, but does only the work a guest's search needs. In a busy park this is the most
+     * expensive thing the simulation does.
+     *  - Nothing reads the end tile and the junction list of a guest's search (they are for the log).
+     *  - The score is a distance and is zero on the goal tile only, so it is worked out where a route ends and not on
+     *    every tile, and what stands on a tile that is not the goal need not be looked up.
+     *  - The last way out of a tile is followed in the loop; only the others are calls.
+     *
+     * Any change to the rules has to be made in both functions.
+     */
+    struct GuestSearch
+    {
+        PathFindingState& state;
+        const TileCoordsXYZ goal;
+        const TileCoordsXYZ start;
+        const Peep& peep;
+        uint16_t endScore;
+        uint8_t endSteps;
+
+        void routeEnds(const TileCoordsXYZ& loc, uint8_t numSteps)
+        {
+            const uint16_t score = CalculateHeuristicPathingScore(loc, goal);
+            if (score < endScore || (score == endScore && numSteps < endSteps))
+            {
+                endScore = score;
+                endSteps = numSteps;
+            }
+        }
+
+        bool isGoal(const TileElement& element, const TileCoordsXYZ& loc, Direction direction) const
+        {
+            if (element.baseHeight != loc.z || loc != goal)
+                return false;
+            if (element.getType() == TileElementType::track)
+            {
+                const auto* ride = GetRide(element.asTrack()->getRideIndex());
+                return ride != nullptr && ride->getRideTypeDescriptor().flags.has(RtdFlag::isShopOrFacility);
+            }
+            switch (element.asEntrance()->getEntranceType())
+            {
+                case EntranceType::parkEntrance:
+                    return true;
+                case EntranceType::rideEntrance:
+                case EntranceType::rideExit:
+                    return element.getDirection() == direction;
+                default:
+                    return false;
+            }
+        }
+
+        // Whether anything from here to the top of the tile could take part in the search.
+        static bool isRestIrrelevant(const TileElement* element, int32_t z, Direction direction)
+        {
+            while (!element->isLastForTile())
+            {
+                element++;
+                if (element->isGhost())
+                    continue;
+                switch (element->getType())
+                {
+                    case TileElementType::track:
+                    case TileElementType::entrance:
+                        if (element->baseHeight == z)
+                            return false;
+                        break;
+                    case TileElementType::path:
+                        if (FootpathIsZAndDirectionValid(*element->asPath(), z, direction))
+                            return false;
+                        break;
+                    default:
+                        break;
+                }
+            }
+            return true;
+        }
+
+        bool isThinJunction(PathElement* pathElement, const TileCoordsXYZ& loc)
+        {
+            auto& memo = state.thinMemo[(reinterpret_cast<uintptr_t>(pathElement) >> 4) & 255];
+            if (memo.element != pathElement)
+            {
+                memo.isThin = PathIsThinJunction(pathElement, loc);
+                memo.element = pathElement;
+            }
+            return memo.isThin;
+        }
+
+        void run(TileCoordsXYZ loc, bool currentElementIsWide, uint8_t numSteps, Direction direction)
+        {
+            while (true)
+            {
+                loc += TileDirectionDelta[direction];
+                ++numSteps;
+                state.countTilesChecked--;
+                if (loc == start)
+                    return;
+
+                TileElement* element = MapGetFirstElementAt(loc);
+                if (element == nullptr)
+                    return;
+
+                bool followed = false;
+                do
+                {
+                    if (element->isGhost())
+                        continue;
+                    const auto type = element->getType();
+                    if (type != TileElementType::path)
+                    {
+                        if ((type == TileElementType::track || type == TileElementType::entrance)
+                            && isGoal(*element, loc, direction))
+                            routeEnds(loc, numSteps);
+                        continue;
+                    }
+
+                    PathElement* pathElement = element->asPath();
+                    if (!FootpathIsZAndDirectionValid(*pathElement, loc.z, direction))
+                        continue;
+                    loc.z = pathElement->baseHeight;
+
+                    if (loc == goal)
+                    {
+                        routeEnds(loc, numSteps);
+                        continue;
+                    }
+                    if (pathElement->isWide())
+                    {
+                        // Only somebody on a wide path crosses wide paths to get to a thin one.
+                        if (currentElementIsWide)
+                            routeEnds(loc, numSteps);
+                        continue;
+                    }
+
+                    uint32_t edges = pathElement->getEdges();
+                    static constexpr uint8_t kEdgeCount[16] = { 0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4 };
+                    const int32_t numEdges = kEdgeCount[edges];
+                    if (numEdges == 2 && state.ignoreForeignQueues && pathElement->isQueue()
+                        && pathElement->getRideIndex() != state.queueRideIndex && !pathElement->getRideIndex().IsNull())
+                        continue; // somebody else's queue
+
+                    edges = BannerClearPathEdges(false, pathElement, edges) & ~(1u << DirectionReverse(direction));
+                    if (edges == 0)
+                        continue;
+
+                    if (numSteps >= 200 || state.countTilesChecked <= 0)
+                    {
+                        routeEnds(loc, numSteps);
+                        continue;
+                    }
+
+                    const bool isJunction = numEdges > 2 && isThinJunction(pathElement, loc);
+                    int32_t nextDirection = Numerics::bitScanForward(edges);
+                    if (isJunction)
+                    {
+                        // A junction this guest remembers: only the ways not tried yet, and none left is a loop.
+                        bool pathLoop = false;
+                        for (const auto& remembered : peep.pathfindHistory)
+                        {
+                            if (remembered == loc)
+                            {
+                                if (remembered.direction == 0)
+                                    pathLoop = true;
+                                else
+                                    edges &= remembered.direction;
+                                break;
+                            }
+                        }
+                        for (int32_t i = state.junctionCount + 1; !pathLoop && i <= state.maxJunctions; i++)
+                            pathLoop = state.history[i].location == loc;
+                        if (pathLoop)
+                            continue;
+
+                        if (state.junctionCount <= 0)
+                        {
+                            routeEnds(loc, numSteps);
+                            continue;
+                        }
+                        state.history[state.junctionCount].location = loc;
+                        state.junctionCount--;
+                    }
+
+                    const uint8_t height = loc.z;
+                    const int32_t raised = pathElement->isSloped() ? pathElement->getSlopeDirection() : -1;
+                    const uint8_t savedNumJunctions = state.junctionCount;
+                    // The first way out is the one found before the remembered directions were taken away: the
+                    // original search walks it in any case.
+                    while (true)
+                    {
+                        edges &= ~(1u << nextDirection);
+                        TileCoordsXYZ next = loc;
+                        next.z = static_cast<uint8_t>(nextDirection == raised ? height + 2 : height);
+                        if (edges == 0 && isRestIrrelevant(element, loc.z, direction))
+                        {
+                            loc.z = next.z;
+                            direction = static_cast<Direction>(nextDirection);
+                            followed = true;
+                            break;
+                        }
+                        run(next, false, numSteps, static_cast<Direction>(nextDirection));
+                        state.junctionCount = savedNumJunctions;
+                        if (edges == 0)
+                            break;
+                        nextDirection = Numerics::bitScanForward(edges);
+                    }
+                    if (followed)
+                        break;
+                } while (!(element++)->isLastForTile());
+
+                if (!followed)
+                    return;
+                currentElementIsWide = false;
+            }
+        }
+    };
+
+    /**
      * Returns:
      *   -1   - no direction chosen
      *   0..3 - chosen direction
@@ -1546,8 +1762,18 @@ namespace OpenRCT2::PathFinding
 
                 const HeuristicSearchContext context{ goal,    peep,          &score, &endJunctions, endJunctionList,
                                                       endDirectionList, &endXYZ, &endSteps };
-                PeepPathfindHeuristicSearch(
-                    state, context, { loc.x, loc.y, height }, firstTileElement, inPatrolArea, 0, testEdge);
+                if (staff == nullptr && !kLogPathfinding)
+                {
+                    GuestSearch search{ state, goal, loc, peep, 0xFFFF, 255 };
+                    search.run({ loc.x, loc.y, height }, firstTileElement->asPath()->isWide(), 0, testEdge);
+                    score = search.endScore;
+                    endSteps = search.endSteps;
+                }
+                else
+                {
+                    PeepPathfindHeuristicSearch(
+                        state, context, { loc.x, loc.y, height }, firstTileElement, inPatrolArea, 0, testEdge);
+                }
                 gPathStat[2]++;
                 gPathStat[3] += static_cast<uint32_t>(maxTilesChecked / numEdges - state.countTilesChecked);
                 if (state.countTilesChecked <= 0)
