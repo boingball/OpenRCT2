@@ -580,11 +580,6 @@ namespace OpenRCT2
 
 using namespace OpenRCT2;
 
-CoordsXYZ EntityBase::getLocation() const
-{
-    return { x, y, z };
-}
-
 void EntityBase::setLocation(const CoordsXYZ& newLocation)
 {
     if (getLocation() == newLocation)

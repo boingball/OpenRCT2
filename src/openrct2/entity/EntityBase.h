@@ -2,8 +2,7 @@
 
 #include "../Identifiers.h"
 #include "../interface/ScreenCoords.hpp"
-
-struct CoordsXYZ;
+#include "../world/Location.hpp"
 
 namespace OpenRCT2
 {
@@ -101,4 +100,114 @@ namespace OpenRCT2
 
         void paint() const;
     };
+
+    inline CoordsXYZ EntityBase::getLocation() const
+    {
+        return { x, y, z };
+    }
+
+    struct Balloon;
+    struct Duck;
+    struct Litter;
+    struct JumpingFountain;
+    struct SteamParticle;
+    struct ExplosionFlare;
+    struct ExplosionCloud;
+    struct VehicleCrashParticle;
+    struct CrashSplashParticle;
+    struct MoneyEffect;
+    struct Peep;
+    struct Staff;
+    struct Guest;
+    struct Vehicle;
+
+    template<>
+    inline bool EntityBase::is<EntityBase>() const
+    {
+        return true;
+    }
+
+    template<>
+    inline bool EntityBase::is<Balloon>() const
+    {
+        return type == EntityType::balloon;
+    }
+
+    template<>
+    inline bool EntityBase::is<Duck>() const
+    {
+        return type == EntityType::duck;
+    }
+
+    template<>
+    inline bool EntityBase::is<Litter>() const
+    {
+        return type == EntityType::litter;
+    }
+
+    template<>
+    inline bool EntityBase::is<JumpingFountain>() const
+    {
+        return type == EntityType::jumpingFountain;
+    }
+
+    template<>
+    inline bool EntityBase::is<SteamParticle>() const
+    {
+        return type == EntityType::steamParticle;
+    }
+
+    template<>
+    inline bool EntityBase::is<ExplosionFlare>() const
+    {
+        return type == EntityType::explosionFlare;
+    }
+
+    template<>
+    inline bool EntityBase::is<ExplosionCloud>() const
+    {
+        return type == EntityType::explosionCloud;
+    }
+
+    template<>
+    inline bool EntityBase::is<VehicleCrashParticle>() const
+    {
+        return type == EntityType::crashedVehicleParticle;
+    }
+
+    template<>
+    inline bool EntityBase::is<CrashSplashParticle>() const
+    {
+        return type == EntityType::crashSplash;
+    }
+
+    template<>
+    inline bool EntityBase::is<MoneyEffect>() const
+    {
+        return type == EntityType::moneyEffect;
+    }
+
+    template<>
+    inline bool EntityBase::is<Peep>() const
+    {
+        return type == EntityType::guest || type == EntityType::staff;
+    }
+
+    template<>
+    inline bool EntityBase::is<Staff>() const
+    {
+        return type == EntityType::staff;
+    }
+
+    template<>
+    inline bool EntityBase::is<Guest>() const
+    {
+        return type == EntityType::guest;
+    }
+
+    template<>
+    inline bool EntityBase::is<Vehicle>() const
+    {
+        return type == EntityType::vehicle;
+    }
 } // namespace OpenRCT2

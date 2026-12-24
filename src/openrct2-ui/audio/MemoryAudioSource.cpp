@@ -31,7 +31,7 @@ namespace OpenRCT2::Audio
     public:
         MemoryAudioSource(const AudioFormat& format, std::vector<uint8_t>&& pcmData)
             : _format(format)
-            , _data(pcmData)
+            , _data(std::move(pcmData))
         {
         }
 

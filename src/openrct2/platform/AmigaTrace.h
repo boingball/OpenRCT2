@@ -1,5 +1,37 @@
 #pragma once
 // Stage-probe tracing for the AmigaOS port: one line per call, written straight to disk.
+// OPENRCT2_AMIGA_PAINT selects the Amiga's drawing paths. A host build may define it too: the drawing benchmark
+// (amiga/core/draw_bench.cpp) compares and profiles those paths there.
+#if defined(__amigaos__) && !defined(OPENRCT2_AMIGA_PAINT)
+    #define OPENRCT2_AMIGA_PAINT 1
+#endif
+#if defined(OPENRCT2_AMIGA_PAINT) && !defined(__amigaos__)
+    #include <cstdlib>
+    #include <cstring>
+inline int amiga_env_flag(const char* name)
+{
+    const char* v = std::getenv(name);
+    return v != nullptr && *v != 0 && *v != '0';
+}
+inline int amiga_getenv_str(const char* name, char* buf, int len)
+{
+    const char* v = std::getenv(name);
+    if (v == nullptr || len <= 0)
+        return 0;
+    std::strncpy(buf, v, static_cast<size_t>(len) - 1);
+    buf[len - 1] = 0;
+    return 1;
+}
+inline unsigned amiga_ticks_us()
+{
+    return 0;
+}
+inline unsigned amiga_ticks_bias_us()
+{
+    return 0;
+}
+inline int amiga_paint_log_armed = 0;
+#endif
 #ifdef __amigaos__
     #include <cstdio>
 extern "C" void amiga_trace(const char* line);

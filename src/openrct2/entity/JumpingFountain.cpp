@@ -78,12 +78,6 @@ namespace OpenRCT2
         { FountainFlag::fast },                                              // fastRandomChasers
     };
 
-    template<>
-    bool EntityBase::is<JumpingFountain>() const
-    {
-        return type == EntityType::jumpingFountain;
-    }
-
     void JumpingFountain::startAnimation(
         const JumpingFountainType newType, const CoordsXY& newLoc, const TileElement* tileElement)
     {

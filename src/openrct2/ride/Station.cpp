@@ -379,7 +379,7 @@ namespace OpenRCT2
 
     StationIndex RideGetFirstValidStationExit(const Ride& ride)
     {
-        for (const auto& station : ride.getStations())
+        for (const auto& station : ride.getUsedStations())
         {
             if (!station.exit.isNull())
             {
@@ -391,7 +391,7 @@ namespace OpenRCT2
 
     StationIndex RideGetFirstValidStationStart(const Ride& ride)
     {
-        for (const auto& station : ride.getStations())
+        for (const auto& station : ride.getUsedStations())
         {
             if (!station.start.isNull())
             {

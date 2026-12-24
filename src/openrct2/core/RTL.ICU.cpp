@@ -7,7 +7,7 @@
  * OpenRCT2 is licensed under the GNU General Public License version 3.
  *****************************************************************************/
 
-#if defined(__amigaos__)
+#if defined(__amigaos__) || defined(OPENRCT2_NO_ICU)
     #include "RTL.h"
 
     #include <string>

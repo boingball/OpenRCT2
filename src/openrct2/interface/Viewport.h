@@ -196,7 +196,12 @@ namespace OpenRCT2
     std::optional<CoordsXY> ScreenGetMapXYSideWithZ(const ScreenCoordsXY& screenCoords, int32_t z, uint8_t* side);
     Viewport* ViewportFindFromPoint(const ScreenCoordsXY& screenCoords);
 
-    ScreenCoordsXY Translate3DTo2DWithZ(int32_t rotation, const CoordsXYZ& pos);
+    inline ScreenCoordsXY Translate3DTo2DWithZ(int32_t rotation, const CoordsXYZ& pos)
+    {
+        const auto rotated = pos.rotate(rotation);
+        // Use right shift to avoid issues like #9301
+        return ScreenCoordsXY{ rotated.y - rotated.x, ((rotated.x + rotated.y) >> 1) - pos.z };
+    }
 
     uint8_t GetCurrentRotation();
     int32_t GetHeightMarkerOffset();

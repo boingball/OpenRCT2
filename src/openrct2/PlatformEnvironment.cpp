@@ -165,8 +165,12 @@ private:
         return _listings.emplace(directory, readListing(directory)).first->second;
     }
 
-    static std::optional<Listing> readListing(const u8string& directory)
+    static std::optional<Listing> readListing([[maybe_unused]] const u8string& directory)
     {
+#ifdef __amigaos__
+        // This libstdc++ lists every directory as empty, and AmigaOS ignores case in names anyway: ask for the file.
+        return std::nullopt;
+#else
         std::error_code ec;
         auto it = fs::recursive_directory_iterator(fs::u8path(directory), fs::directory_options::skip_permission_denied, ec);
         if (ec)
@@ -195,6 +199,7 @@ private:
                 entryIt->second = std::move(entry);
         }
         return listing;
+#endif
     }
 };
 

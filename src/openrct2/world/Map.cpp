@@ -27,6 +27,7 @@
 #include "../entity/Staff.h"
 #include "../interface/Cursors.h"
 #include "../interface/Viewport.h"
+#include "../paint/PaintTileCache.h"
 #include "../object/LargeSceneryEntry.h"
 #include "../object/SmallSceneryEntry.h"
 #include "../profiling/Profiling.h"
@@ -79,7 +80,8 @@ namespace OpenRCT2
 
     bool gMapLandRightsUpdateSuccess;
 
-    static TilePointerIndex<TileElement> _tileIndex;
+    TilePointerIndex<TileElement> gTileElementIndex;
+    static constexpr auto& _tileIndex = gTileElementIndex;
     static TilePointerIndex<TileElement> _tileIndexStash;
     static std::vector<TileElement> _tileElementsStash;
     static size_t _tileElementsInUse;
@@ -127,6 +129,7 @@ namespace OpenRCT2
 
     void SetTileElements(GameState_t& gameState, std::vector<TileElement>&& tileElements)
     {
+        PaintTileCache::InvalidateAll();
         gameState.tileElements = std::move(tileElements);
         _tileIndex = TilePointerIndex<TileElement>(
             kMaximumMapSizeTechnical, gameState.tileElements.data(), gameState.tileElements.size());
@@ -316,28 +319,6 @@ namespace OpenRCT2
     void TileElementIteratorRestartForTile(TileElementIterator* it)
     {
         it->element = nullptr;
-    }
-
-    static bool IsTileLocationValid(const TileCoordsXY& coords)
-    {
-        const bool is_x_valid = coords.x < kMaximumMapSizeTechnical && coords.x >= 0;
-        const bool is_y_valid = coords.y < kMaximumMapSizeTechnical && coords.y >= 0;
-        return is_x_valid && is_y_valid;
-    }
-
-    TileElement* MapGetFirstElementAt(const TileCoordsXY& tilePos)
-    {
-        if (!IsTileLocationValid(tilePos))
-        {
-            LOG_VERBOSE("Trying to access element outside of range");
-            return nullptr;
-        }
-        return _tileIndex.GetFirstElementAt(tilePos);
-    }
-
-    TileElement* MapGetFirstElementAt(const CoordsXY& elementPos)
-    {
-        return MapGetFirstElementAt(TileCoordsXY{ elementPos });
     }
 
     TileElement* MapGetNthElementAt(const CoordsXY& coords, int32_t n)
@@ -783,13 +764,6 @@ namespace OpenRCT2
                 return (31 - (coords.y & 31)) / 2;
         }
         return 0;
-    }
-
-    bool MapIsLocationValid(const CoordsXY& coords)
-    {
-        const bool is_x_valid = coords.x < kMaximumMapSizeBig && coords.x >= 0;
-        const bool is_y_valid = coords.y < kMaximumMapSizeBig && coords.y >= 0;
-        return is_x_valid && is_y_valid;
     }
 
     bool MapIsEdge(const CoordsXY& coords)
@@ -1700,6 +1674,7 @@ namespace OpenRCT2
 
     static void MapInvalidateTileUnderZoom(int32_t x, int32_t y, int32_t z0, int32_t z1, ZoomLevel maxZoom)
     {
+        PaintTileCache::InvalidateTile({ x, y });
         if (gOpenRCT2Headless)
             return;
 
@@ -1749,6 +1724,7 @@ namespace OpenRCT2
 
     void MapInvalidateRegion(const CoordsXY& mins, const CoordsXY& maxs)
     {
+        PaintTileCache::InvalidateAll();
         int32_t x0 = mins.x + 16;
         int32_t y0 = mins.y + 16;
         int32_t x1 = maxs.x + 16;

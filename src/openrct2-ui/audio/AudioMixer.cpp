@@ -9,6 +9,8 @@
 
 #include "AudioMixer.h"
 
+#include "FixedMix.h"
+
 #include <algorithm>
 #include <iterator>
 #include <openrct2/OpenRCT2.h>
@@ -172,9 +174,66 @@ void AudioMixer::UpdateAdjustedSound()
     }
 }
 
+#ifdef OPENRCT2_AUDIO_FIXED_POINT
+/**
+ * The quick way for 16-bit sources and 16-bit stereo output, which is nearly everything the game plays.
+ * Returns false if the general path has to do it.
+ */
+bool AudioMixer::MixChannelFixed(ISDLAudioChannel* channel, uint8_t* data, size_t length)
+{
+    const AudioFormat source = channel->GetFormat();
+    if (_outputFormat.format != AUDIO_S16SYS || _outputFormat.channels != 2
+        || (source.format != AUDIO_S16LSB && source.format != AUDIO_S16MSB) || source.channels < 1 || source.channels > 2
+        || source.freq <= 0)
+        return false;
+
+    const auto dstFrames = static_cast<int32_t>(length / 4);
+    // As a whole number of 1/65536 source frames per output frame
+    double speed = channel->GetRate();
+    if (source.freq != _outputFormat.freq)
+        speed = speed * source.freq / _outputFormat.freq;
+    const auto step = static_cast<uint32_t>(speed * 65536.0 + 0.5);
+    const auto srcFrames = static_cast<size_t>((static_cast<uint64_t>(step) * dstFrames + 0xFFFF) >> 16);
+    const size_t frameBytes = source.channels * sizeof(int16_t);
+    if (step == 0 || srcFrames == 0)
+        return false;
+
+    // One frame more than is used up, to interpolate the last one towards.
+    _channelBuffer.resize((srcFrames + 1) * frameBytes);
+    const size_t framesRead = channel->Read(_channelBuffer.data(), srcFrames * frameBytes) / frameBytes;
+    auto* samples = reinterpret_cast<int16_t*>(_channelBuffer.data());
+    if (framesRead == srcFrames)
+    {
+        for (int32_t i = 0; i < source.channels; i++)
+            samples[srcFrames * source.channels + i] = samples[(srcFrames - 1) * source.channels + i];
+    }
+
+    const auto [startVolume, endVolume] = GetVolumeRange(channel);
+    if (framesRead > 0 && (startVolume > 0 || endVolume > 0))
+    {
+        const auto gain = [](int32_t volume, float side) {
+            return std::clamp(static_cast<int32_t>(volume * side * (FixedMix::kUnity / kMixerVolumeMax)), 0, FixedMix::kUnity);
+        };
+        const bool pan = channel->GetPan() != 0.5f;
+        FixedMix::mixChannel(
+            reinterpret_cast<int16_t*>(data), dstFrames, samples,
+            static_cast<int32_t>(framesRead + (framesRead == srcFrames ? 1 : 0)), source.channels == 2,
+            source.format != AUDIO_S16SYS, step,
+            { gain(startVolume, pan ? channel->GetOldVolumeL() : 1.0f), gain(endVolume, pan ? channel->GetVolumeL() : 1.0f) },
+            { gain(startVolume, pan ? channel->GetOldVolumeR() : 1.0f), gain(endVolume, pan ? channel->GetVolumeR() : 1.0f) });
+    }
+    channel->UpdateOldVolume();
+    return true;
+}
+#endif
+
 // TODO: investigate replacing this with OpenAL (#26035)
 void AudioMixer::MixChannel(ISDLAudioChannel* channel, uint8_t* data, size_t length)
 {
+#ifdef OPENRCT2_AUDIO_FIXED_POINT
+    if (MixChannelFixed(channel, data, length))
+        return;
+#endif
     int32_t outputByteRate = _outputFormat.GetByteRate();
     auto numSamples = static_cast<int32_t>(length / outputByteRate);
     double rate = 1;
@@ -351,8 +410,8 @@ void AudioMixer::ApplyPan(const IAudioChannel* channel, void* buffer, size_t len
     }
 }
 
-// TODO: investigate replacing this with OpenAL (#26035)
-int32_t AudioMixer::ApplyVolume(const IAudioChannel* channel, void* buffer, size_t len)
+/** The volumes to fade from and to over the next buffer, 0 to kMixerVolumeMax. */
+std::pair<int32_t, int32_t> AudioMixer::GetVolumeRange(const IAudioChannel* channel) const
 {
     float volumeAdjust = _volume;
     volumeAdjust *= Config::Get().sound.masterSoundEnabled ? (static_cast<float>(Config::Get().sound.masterVolume) / 100.0f)
@@ -374,15 +433,15 @@ int32_t AudioMixer::ApplyVolume(const IAudioChannel* channel, void* buffer, size
             volumeAdjust *= _adjustMusicVolume;
             break;
     }
+    return { static_cast<int32_t>(channel->GetOldVolume() * volumeAdjust),
+             channel->IsStopping() ? 0 : static_cast<int32_t>(channel->GetVolume() * volumeAdjust) };
+}
 
-    int32_t startVolume = channel->GetOldVolume() * volumeAdjust;
-    int32_t endVolume = channel->GetVolume() * volumeAdjust;
-    if (channel->IsStopping())
-    {
-        endVolume = 0;
-    }
-
-    int32_t mixVolume = channel->GetVolume() * volumeAdjust;
+// TODO: investigate replacing this with OpenAL (#26035)
+int32_t AudioMixer::ApplyVolume(const IAudioChannel* channel, void* buffer, size_t len)
+{
+    const auto [startVolume, endVolume] = GetVolumeRange(channel);
+    int32_t mixVolume = endVolume;
     if (startVolume != endVolume)
     {
         // Set to max since we are adjusting the volume ourselves

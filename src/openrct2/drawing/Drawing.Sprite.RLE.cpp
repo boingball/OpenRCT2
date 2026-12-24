@@ -15,9 +15,8 @@
 
 using namespace OpenRCT2::Drawing;
 
-#if defined(__amigaos__) || defined(OPENRCT2_RLE_FAST)
-    #ifdef __amigaos__
-extern "C" int amiga_env_flag(const char* name);
+#if defined(OPENRCT2_AMIGA_PAINT) || defined(OPENRCT2_RLE_FAST)
+    #ifdef OPENRCT2_AMIGA_PAINT
 static bool amiga_rle_fast_off()
 {
     return amiga_env_flag("OPENRCT2_NO_RLE_FAST") != 0;
@@ -155,7 +154,7 @@ static void FASTCALL DrawRLESpriteMinify(RenderTarget& rt, const DrawSpriteArgs&
                     std::memcpy(dst, src, numPixels);
                 }
             }
-#if defined(__amigaos__) || defined(OPENRCT2_RLE_FAST) // OPENRCT2_RLE_FAST: spike/rle/harness.cpp checks it natively
+#if defined(OPENRCT2_AMIGA_PAINT) || defined(OPENRCT2_RLE_FAST) // OPENRCT2_RLE_FAST: spike/rle/harness.cpp checks it natively
             else if constexpr (TBlendOp == (kBlendTransparent | kBlendSrc) && TZoom == 0)
             {
                 // OPENRCT2_NO_RLE_FAST=1 falls back to the generic per-pixel loop (bisecting a freeze on Emu68).
@@ -243,6 +242,79 @@ static void FASTCALL DrawRLESprite(RenderTarget& rt, const DrawSpriteArgs& args)
     }
 }
 
+#ifdef OPENRCT2_AMIGA_PAINT
+/**
+ * The unzoomed cases that make up nearly all drawing: plain copies and remapped sprites. Repaints are drawn in columns
+ * 32 pixels wide, so a line usually needs only one or two of a sprite's runs, and those are short: runs to the left are
+ * stepped over with one test, the line ends at the first run to the right, and the few pixels are copied in line rather
+ * than by a call to memcpy. Runs hold no transparent source pixels.
+ */
+template<bool TRemap>
+static void DrawRLESpriteUnzoomed(RenderTarget& rt, const DrawSpriteArgs& args)
+{
+    const uint8_t* const image = args.SourceImage.offset;
+    const uint8_t* const map = reinterpret_cast<const uint8_t*>(args.PalMap.data());
+    const int32_t srcX = args.SrcX;
+    const int32_t width = args.Width;
+    const int32_t lineStride = rt.LineStride();
+    const uint8_t* lineOffsets = image + args.SrcY * 2;
+    auto* line = reinterpret_cast<uint8_t*>(args.DestinationBits);
+
+    for (int32_t rows = args.Height; rows > 0; rows--, line += lineStride, lineOffsets += 2)
+    {
+        const uint8_t* run = image + (lineOffsets[0] | (lineOffsets[1] << 8));
+        uint32_t header;
+        do
+        {
+            header = run[0];
+            const uint8_t* src = run + 2;
+            int32_t count = header & 0x7F;
+            int32_t x = run[1] - srcX;
+            run = src + count;
+
+            if (x >= width)
+                break;
+            if (x < 0)
+            {
+                count += x;
+                src -= x;
+                x = 0;
+            }
+            if (count > width - x)
+                count = width - x;
+            if (count <= 0)
+                continue;
+
+            uint8_t* dst = line + x;
+            if constexpr (TRemap)
+            {
+                do
+                {
+                    const uint8_t colour = map[*src++];
+                    if (colour != 0)
+                        *dst = colour;
+                    dst++;
+                } while (--count > 0);
+            }
+            else
+            {
+                // The 68020 and up write a misaligned long in one instruction, faster than four bytes.
+                for (; count >= 4; count -= 4, src += 4, dst += 4)
+                    __builtin_memcpy(dst, src, 4);
+                if (count & 2)
+                {
+                    __builtin_memcpy(dst, src, 2);
+                    src += 2;
+                    dst += 2;
+                }
+                if (count & 1)
+                    *dst = *src;
+            }
+        } while (!(header & 0x80));
+    }
+}
+#endif
+
 /**
  * Transfers readied images onto buffers
  * This function copies the sprite data onto the screen
@@ -251,6 +323,20 @@ static void FASTCALL DrawRLESprite(RenderTarget& rt, const DrawSpriteArgs& args)
  */
 void FASTCALL GfxRleSpriteToBuffer(RenderTarget& rt, const DrawSpriteArgs& args)
 {
+#ifdef OPENRCT2_AMIGA_PAINT
+    if (rt.zoom_level == ZoomLevel{ 0 } && !args.Image.IsBlended() && args.SrcY >= 0)
+    {
+        static const bool fastOff = amiga_rle_fast_off();
+        if (!fastOff)
+        {
+            if (args.Image.HasPrimary())
+                DrawRLESpriteUnzoomed<true>(rt, args);
+            else
+                DrawRLESpriteUnzoomed<false>(rt, args);
+            return;
+        }
+    }
+#endif
     if (args.Image.HasPrimary())
     {
         if (args.Image.IsBlended())

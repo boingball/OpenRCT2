@@ -122,4 +122,126 @@ namespace OpenRCT2
         BannerElement* asBanner();
     };
 #pragma pack(pop)
+
+    // These run millions of times a second on every tile walk, so they are inline: without link-time optimisation
+    // each was a call.
+    inline TileElementType TileElementBase::getType() const
+    {
+        return static_cast<TileElementType>((this->type & kTileElementTypeMask) >> 2);
+    }
+
+    inline Direction TileElementBase::getDirection() const
+    {
+        return this->type & kTileElementDirectionMask;
+    }
+
+    inline bool TileElementBase::isLastForTile() const
+    {
+        return (this->flags & TILE_ELEMENT_FLAG_LAST_TILE) != 0;
+    }
+
+    inline bool TileElementBase::isInvisible() const
+    {
+        return (this->flags & TILE_ELEMENT_FLAG_INVISIBLE) != 0;
+    }
+
+    inline bool TileElementBase::isGhost() const
+    {
+        return (this->flags & TILE_ELEMENT_FLAG_GHOST) != 0;
+    }
+
+    inline uint8_t TileElementBase::getOccupiedQuadrants() const
+    {
+        return flags & kTileElementOccupiedQuadrantsMask;
+    }
+
+    inline int32_t TileElementBase::getBaseZ() const
+    {
+        return baseHeight * kCoordsZStep;
+    }
+
+    inline int32_t TileElementBase::getClearanceZ() const
+    {
+        return clearanceHeight * kCoordsZStep;
+    }
+
+    inline const SurfaceElement* TileElementBase::asSurface() const
+    {
+        return getType() == TileElementType::surface ? reinterpret_cast<const SurfaceElement*>(this) : nullptr;
+    }
+
+    inline SurfaceElement* TileElementBase::asSurface()
+    {
+        return getType() == TileElementType::surface ? reinterpret_cast<SurfaceElement*>(this) : nullptr;
+    }
+
+    inline const PathElement* TileElementBase::asPath() const
+    {
+        return getType() == TileElementType::path ? reinterpret_cast<const PathElement*>(this) : nullptr;
+    }
+
+    inline PathElement* TileElementBase::asPath()
+    {
+        return getType() == TileElementType::path ? reinterpret_cast<PathElement*>(this) : nullptr;
+    }
+
+    inline const TrackElement* TileElementBase::asTrack() const
+    {
+        return getType() == TileElementType::track ? reinterpret_cast<const TrackElement*>(this) : nullptr;
+    }
+
+    inline TrackElement* TileElementBase::asTrack()
+    {
+        return getType() == TileElementType::track ? reinterpret_cast<TrackElement*>(this) : nullptr;
+    }
+
+    inline const SmallSceneryElement* TileElementBase::asSmallScenery() const
+    {
+        return getType() == TileElementType::smallScenery ? reinterpret_cast<const SmallSceneryElement*>(this) : nullptr;
+    }
+
+    inline SmallSceneryElement* TileElementBase::asSmallScenery()
+    {
+        return getType() == TileElementType::smallScenery ? reinterpret_cast<SmallSceneryElement*>(this) : nullptr;
+    }
+
+    inline const LargeSceneryElement* TileElementBase::asLargeScenery() const
+    {
+        return getType() == TileElementType::largeScenery ? reinterpret_cast<const LargeSceneryElement*>(this) : nullptr;
+    }
+
+    inline LargeSceneryElement* TileElementBase::asLargeScenery()
+    {
+        return getType() == TileElementType::largeScenery ? reinterpret_cast<LargeSceneryElement*>(this) : nullptr;
+    }
+
+    inline const WallElement* TileElementBase::asWall() const
+    {
+        return getType() == TileElementType::wall ? reinterpret_cast<const WallElement*>(this) : nullptr;
+    }
+
+    inline WallElement* TileElementBase::asWall()
+    {
+        return getType() == TileElementType::wall ? reinterpret_cast<WallElement*>(this) : nullptr;
+    }
+
+    inline const EntranceElement* TileElementBase::asEntrance() const
+    {
+        return getType() == TileElementType::entrance ? reinterpret_cast<const EntranceElement*>(this) : nullptr;
+    }
+
+    inline EntranceElement* TileElementBase::asEntrance()
+    {
+        return getType() == TileElementType::entrance ? reinterpret_cast<EntranceElement*>(this) : nullptr;
+    }
+
+    inline const BannerElement* TileElementBase::asBanner() const
+    {
+        return getType() == TileElementType::banner ? reinterpret_cast<const BannerElement*>(this) : nullptr;
+    }
+
+    inline BannerElement* TileElementBase::asBanner()
+    {
+        return getType() == TileElementType::banner ? reinterpret_cast<BannerElement*>(this) : nullptr;
+    }
 } // namespace OpenRCT2

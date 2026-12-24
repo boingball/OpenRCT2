@@ -20,12 +20,6 @@
 
 namespace OpenRCT2
 {
-    template<>
-    bool EntityBase::is<Balloon>() const
-    {
-        return type == EntityType::balloon;
-    }
-
     void Balloon::update()
     {
         invalidate();

@@ -178,6 +178,7 @@ namespace OpenRCT2
     public:
         BackgroundWorker()
         {
+#ifndef OPENRCT2_NO_THREADS
             const auto threadsAvailable = std::max(std::thread::hardware_concurrency(), 1u);
 
             // NOTE: We don't want to use all available threads, this is for background work only.
@@ -188,6 +189,7 @@ namespace OpenRCT2
             {
                 _workThreads.emplace_back([this] { processJobs(); });
             }
+#endif
         }
 
         ~BackgroundWorker()
@@ -239,12 +241,18 @@ namespace OpenRCT2
             auto job = std::make_shared<Detail::JobImpl<Result>>(
                 std::move(wrappedFunc), std::forward<CompletionFunc>(completion));
 
+#ifdef OPENRCT2_NO_THREADS
+            // Do it now; dispatchCompleted() hands over the result as usual.
+            _jobs.push_back(job);
+            job->run();
+#else
             {
                 std::lock_guard lock(_mtx);
                 _jobs.push_back(job);
                 _pending.push_back(job);
             }
             _cv.notify_one();
+#endif
 
             return Job(job);
         }

@@ -30,6 +30,7 @@
 #include "../profiling/Profiling.h"
 #include "Boundbox.h"
 #include "Paint.Entity.h"
+#include "PaintTileCache.h"
 #include "tile_element/Paint.TileElement.h"
 
 #include <algorithm>
@@ -130,7 +131,7 @@ static int32_t RemapPositionToQuadrant(const PaintStruct& ps, uint8_t rotation)
     return 0;
 }
 
-static void PaintSessionAddPSToQuadrant(PaintSession& session, PaintStruct* ps)
+static inline void PaintSessionAddPSToQuadrant(PaintSession& session, PaintStruct* ps)
 {
     const auto positionHash = RemapPositionToQuadrant(*ps, session.CurrentRotation);
 
@@ -138,6 +139,14 @@ static void PaintSessionAddPSToQuadrant(PaintSession& session, PaintStruct* ps)
     const uint32_t paintQuadrantIndex = std::clamp(positionHash / kCoordsXYStep, 0, MaxPaintQuadrants - 1);
 
     ps->QuadrantIndex = paintQuadrantIndex;
+    if (session.TileRecorder != nullptr)
+    {
+        auto& recorder = *session.TileRecorder;
+        *recorder.tail = ps;
+        recorder.tail = &ps->NextInTile;
+        if (!recorder.link)
+            return;
+    }
     ps->NextQuadrantEntry = session.Quadrants[paintQuadrantIndex];
     session.Quadrants[paintQuadrantIndex] = ps;
 
@@ -182,6 +191,13 @@ static constexpr bool imageWithinRT(const ScreenCoordsXY& imagePos, const G1Elem
             return false;
     }
     return true;
+}
+
+static inline void SetScreenRows(PaintStruct& ps, const G1Element& g1, const ZoomLevel zoom)
+{
+    const int32_t slack = zoom > ZoomLevel{ 0 } ? 16 : 0;
+    ps.ScreenTop = ps.ScreenPos.y + g1.yOffset - slack;
+    ps.ScreenBottom = ps.ScreenPos.y + g1.yOffset + g1.height + slack;
 }
 
 static constexpr CoordsXYZ RotateBoundBoxSize(const CoordsXYZ& bbSize, const uint8_t rotation)
@@ -244,6 +260,7 @@ static PaintStruct* CreateNormalPaintStruct(
 
     ps->image_id = image_id;
     ps->ScreenPos = imagePos;
+    SetScreenRows(*ps, *g1, session.rt.zoom_level);
     ps->Bounds.x_end = rotBoundBoxSize.x + rotBoundBoxOffset.x + session.SpritePosition.x;
     ps->Bounds.y_end = rotBoundBoxSize.y + rotBoundBoxOffset.y + session.SpritePosition.y;
     ps->Bounds.z_end = rotBoundBoxSize.z + rotBoundBoxOffset.z;
@@ -292,6 +309,7 @@ static PaintStruct* CreateNormalPaintStructHeight(
 
     ps->image_id = imageId;
     ps->ScreenPos = imagePos;
+    SetScreenRows(*ps, *g1, session.rt.zoom_level);
     ps->Bounds.x_end = rotBoundBoxSize.x + rotBoundBoxOffset.x + session.SpritePosition.x;
     ps->Bounds.y_end = rotBoundBoxSize.y + rotBoundBoxOffset.y + session.SpritePosition.y;
     ps->Bounds.z_end = rotBoundBoxSize.z + rotBoundBoxOffset.z;
@@ -309,7 +327,7 @@ static PaintStruct* CreateNormalPaintStructHeight(
     return ps;
 }
 
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
 // Wide paint columns (OPENRCT2_PAINT_COLUMN, see Viewport.cpp) are generated as several 32 px tile walks into one
 // session. Neighbouring walks share most of their tiles (a tile is 64 px wide on screen and every walk also visits
 // its neighbours), so each tile and each tile's entities are set up once per session: this table remembers which.
@@ -373,6 +391,14 @@ static constexpr bool PaintWalkFirst(const CoordsXY&, uint32_t)
 }
 #endif
 
+static inline void SetupTile(PaintSession& session, const CoordsXY& pos)
+{
+    if (session.UseTileCache)
+        PaintTileCache::PaintTile(session, pos);
+    else
+        TileElementPaintSetup(session, pos);
+}
+
 template<uint8_t direction>
 void PaintSessionGenerateRotate(PaintSession& session, int32_t worldX)
 {
@@ -387,7 +413,7 @@ void PaintSessionGenerateRotate(PaintSession& session, int32_t worldX)
     }
     mapTile = mapTile.toTileStart();
 
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
     // Rows below the viewport that can still reach into it: bounded by the tallest thing along this column (per
     // 16x16-tile region, plus sprite overhang) instead of the theoretical maximum. Cuts the tile walk by half or more.
     constexpr CoordsXY nextVerticalTileEarly = CoordsXY{ 32, 32 }.rotate(direction);
@@ -426,7 +452,7 @@ void PaintSessionGenerateRotate(PaintSession& session, int32_t worldX)
     for (; numVerticalTiles > 0; --numVerticalTiles)
     {
         if (PaintWalkFirst(mapTile, 0))
-            TileElementPaintSetup(session, mapTile);
+            SetupTile(session, mapTile);
         if (PaintWalkFirst(mapTile, 1))
             EntityPaintSetup(session, mapTile);
 
@@ -436,7 +462,7 @@ void PaintSessionGenerateRotate(PaintSession& session, int32_t worldX)
 
         const auto loc2 = mapTile + adjacentTiles[1];
         if (PaintWalkFirst(loc2, 0))
-            TileElementPaintSetup(session, loc2);
+            SetupTile(session, loc2);
         if (PaintWalkFirst(loc2, 1))
             EntityPaintSetup(session, loc2);
 
@@ -451,7 +477,7 @@ void PaintSessionGenerateRotate(PaintSession& session, int32_t worldX)
 template<uint8_t direction>
 static void PaintSessionGenerateColumns(PaintSession& session)
 {
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
     // A column wider than one 32 px tile walk: walk each 32 px strip, setting every tile up only once.
     const int32_t left = floor2(session.rt.WorldX(), 32);
     const int32_t right = session.rt.WorldX() + session.rt.WorldWidth();
@@ -845,7 +871,7 @@ static inline void PaintAttachedPS(RenderTarget& rt, PaintStruct* ps, ViewportFl
         }
         else
         {
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
             GfxDrawSpriteSoftware(rt, imageId, screenCoords); // the only engine on the Amiga; skips two virtual hops
 #else
             GfxDrawSprite(rt, imageId, screenCoords);
@@ -856,6 +882,13 @@ static inline void PaintAttachedPS(RenderTarget& rt, PaintStruct* ps, ViewportFl
 
 static inline void PaintDrawStruct(PaintSession& session, PaintStruct* ps)
 {
+    // A column holds everything that could reach any part of it; most of that misses a small repaint.
+    if (ps->Attached == nullptr && ps->Children == nullptr && !gPaintBoundingBoxes
+        && (ps->ScreenBottom <= session.rt.WorldY() || ps->ScreenTop >= session.rt.WorldY() + session.rt.WorldHeight()))
+    {
+        return;
+    }
+
     auto screenPos = ps->ScreenPos;
     if (ps->InteractionItem == ViewportInteractionItem::entity)
     {
@@ -877,7 +910,7 @@ static inline void PaintDrawStruct(PaintSession& session, PaintStruct* ps)
     }
     else
     {
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
         GfxDrawSpriteSoftware(session.rt, imageId, screenPos); // the only engine on the Amiga; skips two virtual hops
 #else
         GfxDrawSprite(session.rt, imageId, screenPos);

@@ -19,36 +19,6 @@
 
 namespace OpenRCT2
 {
-    template<>
-    bool EntityBase::is<SteamParticle>() const
-    {
-        return type == EntityType::steamParticle;
-    }
-
-    template<>
-    bool EntityBase::is<ExplosionFlare>() const
-    {
-        return type == EntityType::explosionFlare;
-    }
-
-    template<>
-    bool EntityBase::is<ExplosionCloud>() const
-    {
-        return type == EntityType::explosionCloud;
-    }
-
-    template<>
-    bool EntityBase::is<VehicleCrashParticle>() const
-    {
-        return type == EntityType::crashedVehicleParticle;
-    }
-
-    template<>
-    bool EntityBase::is<CrashSplashParticle>() const
-    {
-        return type == EntityType::crashSplash;
-    }
-
     void VehicleCrashParticle::setSpriteData()
     {
         spriteData.width = 8;

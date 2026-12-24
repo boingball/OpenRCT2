@@ -67,7 +67,19 @@ struct TileCoordsXYCmp
 
 static std::vector<bool> _mapAnimationsInvalidate = std::vector<bool>(
     kMaximumMapSizeTechnical * kMaximumMapSizeTechnical, false);
+// Counts changes to the marks above, so that what was derived from them can tell when it is stale.
+static uint32_t _mapAnimationsMarksSerial = 1;
 static std::set<TileCoordsXY, TileCoordsXYCmp> _mapAnimationsUpdate;
+
+static void SetInvalidateMark(const TileCoordsXY coords, const bool marked)
+{
+    const auto index = coords.x + (coords.y * kMaximumMapSizeTechnical);
+    if (_mapAnimationsInvalidate[index] != marked)
+    {
+        _mapAnimationsInvalidate[index] = marked;
+        _mapAnimationsMarksSerial++;
+    }
+}
 
 static std::set<TemporaryMapAnimation> _temporaryMapAnimations;
 
@@ -597,7 +609,7 @@ void MapAnimations::MarkTileForInvalidation(const TileCoordsXY coords)
 {
     if (!MapIsEdge(coords.toCoordsXY()) && !_mapAnimationsUpdate.contains(coords))
     {
-        _mapAnimationsInvalidate[coords.x + (coords.y * kMaximumMapSizeTechnical)] = true;
+        SetInvalidateMark(coords, true);
     }
 }
 
@@ -605,7 +617,7 @@ void MapAnimations::MarkTileForUpdate(const TileCoordsXY coords)
 {
     if (!MapIsEdge(coords.toCoordsXY()))
     {
-        _mapAnimationsInvalidate[coords.x + (coords.y * kMaximumMapSizeTechnical)] = false;
+        SetInvalidateMark(coords, false);
         _mapAnimationsUpdate.insert(coords);
     }
 }
@@ -637,50 +649,92 @@ void MapAnimations::MarkAllTiles()
     }
 }
 
+// The marked tiles each viewport can see. Finding them means walking every tile position of the view, some 1,600 for a
+// 640x256 one with the height allowance, nearly all of them unmarked. That walk was the largest part of a tick on a
+// 68060, so its result is kept until the view moves or a mark changes.
+struct VisibleAnimatedTiles
+{
+    ScreenCoordsXY viewPos;
+    int32_t viewWidth = -1;
+    int32_t viewHeight = 0;
+    uint8_t rotation = 0;
+    uint32_t marksSerial = 0;
+    CoordsXY mapSizeUnits;
+    std::vector<TileCoordsXY> tiles;
+};
+static std::array<VisibleAnimatedTiles, kMaxViewportCount> _visibleAnimatedTiles;
+
+static void FindVisibleAnimatedTiles(const Viewport& viewport, VisibleAnimatedTiles& visible)
+{
+    const auto mapSizeUnits = GetMapSizeUnits();
+    if (visible.viewPos == viewport.viewPos && visible.viewWidth == viewport.ViewWidth()
+        && visible.viewHeight == viewport.ViewHeight() && visible.rotation == viewport.rotation
+        && visible.marksSerial == _mapAnimationsMarksSerial && visible.mapSizeUnits == mapSizeUnits)
+    {
+        return;
+    }
+    visible.viewPos = viewport.viewPos;
+    visible.viewWidth = viewport.ViewWidth();
+    visible.viewHeight = viewport.ViewHeight();
+    visible.rotation = viewport.rotation;
+    visible.marksSerial = _mapAnimationsMarksSerial;
+    visible.mapSizeUnits = mapSizeUnits;
+    visible.tiles.clear();
+
+    // Code adapted from PaintSessionGenerateRotate.
+    // Ideally this would iterate over tiles in memory order.
+    constexpr int32_t maxTileHeightModifier = 88; // from magic value in PaintSessionGenerateRotate
+    constexpr int32_t maxTileHeight = (kMaxTileElementHeight * kCoordsZStep) + maxTileHeightModifier;
+
+    const auto direction = DirectionFlipXAxis(viewport.rotation);
+    const int32_t numVerticalTiles = (visible.viewHeight + maxTileHeight) / kScreenCoordsTileHeight;
+    const TileCoordsXY nextVerticalTile = TileCoordsXY{ 1, 1 }.rotate(direction);
+    const int32_t screenCoordY = Numerics::floor2(
+        (viewport.viewPos.y - kScreenCoordsTileHeightHalf), kScreenCoordsTileWidthHalf);
+    const TileCoordsXY edge = TileCoordsXY(mapSizeUnits); // first tile past the playable area, as in MapIsEdge()
+
+    for (int32_t x = viewport.viewPos.x; x < viewport.viewPos.x + visible.viewWidth + kScreenCoordsTileWidth;
+         x += kScreenCoordsTileWidthHalf)
+    {
+        const ScreenCoordsXY screenCoord = { Numerics::floor2(x, kScreenCoordsTileWidthHalf), screenCoordY };
+        CoordsXY mapTile = { screenCoord.y - screenCoord.x / 2, screenCoord.y + screenCoord.x / 2 };
+        mapTile = mapTile.rotate(direction);
+        if (direction & 1)
+        {
+            mapTile.y -= kCoordsXYHalfTile;
+        }
+        mapTile = mapTile.toTileStart();
+        TileCoordsXY tileCoords(mapTile);
+
+        for (int32_t i = 0; i < numVerticalTiles; ++i)
+        {
+            if (tileCoords.x >= 1 && tileCoords.y >= 1 && tileCoords.x < edge.x && tileCoords.y < edge.y
+                && _mapAnimationsInvalidate[tileCoords.x + (tileCoords.y * kMaximumMapSizeTechnical)])
+            {
+                visible.tiles.push_back(tileCoords);
+            }
+            tileCoords += nextVerticalTile;
+        }
+    }
+}
+
 static void InvalidateAll(const ViewportList& viewports)
 {
+    size_t index = 0;
     for (const auto* const viewport : viewports)
     {
+        auto& visible = _visibleAnimatedTiles[index++];
         if (viewport->zoom > kMaxZoom)
         {
             continue;
         }
 
-        // Code adapted from PaintSessionGenerateRotate.
-        // Ideally this would iterate over tiles in memory order.
-        constexpr int32_t maxTileHeightModifier = 88; // from magic value in PaintSessionGenerateRotate
-        constexpr int32_t maxTileHeight = (kMaxTileElementHeight * kCoordsZStep) + maxTileHeightModifier;
-
-        const auto direction = DirectionFlipXAxis(viewport->rotation);
-        const int32_t numVerticalTiles = (viewport->ViewHeight() + maxTileHeight) / kScreenCoordsTileHeight;
-        const TileCoordsXY nextVerticalTile = TileCoordsXY{ 1, 1 }.rotate(direction);
-        const int32_t screenCoordY = Numerics::floor2(
-            (viewport->viewPos.y - kScreenCoordsTileHeightHalf), kScreenCoordsTileWidthHalf);
-
-        for (int32_t x = viewport->viewPos.x; x < viewport->viewPos.x + viewport->ViewWidth() + kScreenCoordsTileWidth;
-             x += kScreenCoordsTileWidthHalf)
+        FindVisibleAnimatedTiles(*viewport, visible);
+        for (const auto& tileCoords : visible.tiles)
         {
-            const ScreenCoordsXY screenCoord = { Numerics::floor2(x, kScreenCoordsTileWidthHalf), screenCoordY };
-            CoordsXY mapTile = { screenCoord.y - screenCoord.x / 2, screenCoord.y + screenCoord.x / 2 };
-            mapTile = mapTile.rotate(direction);
-            if (direction & 1)
+            if (!UpdateTile<true, false>(tileCoords, viewport))
             {
-                mapTile.y -= kCoordsXYHalfTile;
-            }
-            mapTile = mapTile.toTileStart();
-            TileCoordsXY tileCoords(mapTile);
-
-            for (int32_t i = 0; i < numVerticalTiles; ++i)
-            {
-                if (!MapIsEdge(tileCoords.toCoordsXY())
-                    && _mapAnimationsInvalidate[tileCoords.x + (tileCoords.y * kMaximumMapSizeTechnical)])
-                {
-                    if (!UpdateTile<true, false>(tileCoords, viewport))
-                    {
-                        _mapAnimationsInvalidate[tileCoords.x + (tileCoords.y * kMaximumMapSizeTechnical)] = false;
-                    }
-                }
-                tileCoords += nextVerticalTile;
+                SetInvalidateMark(tileCoords, false);
             }
         }
     }
@@ -713,8 +767,7 @@ static void UpdateAll(const ViewportList& viewports)
         {
             if (result.value() == UpdateType::invalidate)
             {
-                const auto& coords = *it;
-                _mapAnimationsInvalidate[coords.x + (coords.y * kMaximumMapSizeTechnical)] = true;
+                SetInvalidateMark(*it, true);
                 it = _mapAnimationsUpdate.erase(it);
             }
             else
@@ -761,6 +814,7 @@ void MapAnimations::InvalidateAndUpdateAll()
 void MapAnimations::ClearAll()
 {
     _mapAnimationsInvalidate.assign(_mapAnimationsInvalidate.size(), false);
+    _mapAnimationsMarksSerial++;
     _mapAnimationsUpdate.clear();
     _temporaryMapAnimations.clear();
 }
@@ -784,6 +838,7 @@ void MapAnimations::ShiftAll(const TileCoordsXY amount)
         }
     }
     _mapAnimationsInvalidate = std::move(newMapAnimationsInvalidate);
+    _mapAnimationsMarksSerial++;
 
     std::set<TileCoordsXY, TileCoordsXYCmp> newMapAnimationsUpdate;
     for (const auto a : _mapAnimationsUpdate)

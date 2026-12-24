@@ -331,7 +331,12 @@ int amiga_audio_pump(amiga_audio_fill_fn fill, void* user)
             g_targetBytes = REQ_FRAMES * 4UL * 2UL;
     }
     g_lastPumpMs = now;
-    while (g_head - g_tail < g_targetBytes && RING_BYTES - (g_head - g_tail) >= REQ_FRAMES * 4UL)
+    /* Mixing can be slower than playing (a slow CPU and many rides). The ring then never fills, and waiting for it
+     * here stopped the game for good a few seconds into a busy park. Give up when mixing takes over half of the time
+     * it makes sound for, and never do more than the ring holds: the sound breaks up a little, the game goes on. */
+    while (g_head - g_tail < g_targetBytes && RING_BYTES - (g_head - g_tail) >= REQ_FRAMES * 4UL
+        && filled < RING_FRAMES / REQ_FRAMES
+        && (filled == 0 || (amiga_ticks_ms() - now) * 2U <= (unsigned)filled * (REQ_FRAMES * 1000U / (unsigned)g_freq)))
     {
         unsigned long pos = g_head % RING_BYTES, bytes = REQ_FRAMES * 4UL;
         if (RING_BYTES - pos >= bytes)

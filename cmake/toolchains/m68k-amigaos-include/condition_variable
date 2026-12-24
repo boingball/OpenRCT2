@@ -1,0 +1,34 @@
+/* Added in front of libstdc++ for amiga-gcc builds whose C++ library has no thread support ("Thread model: single").
+ * The Amiga build does its work on the main task (JobPool and BackgroundWorker run jobs at once), so there is nothing
+ * to lock or wait for. A compiler with thread support uses its own classes: these are then left out. */
+#include_next <condition_variable>
+#include <mutex>
+#ifndef OPENRCT2_AMIGA_SINGLE_TASK_CONDITION
+    #define OPENRCT2_AMIGA_SINGLE_TASK_CONDITION
+    #ifndef _GLIBCXX_HAS_GTHREADS
+        #include <cstdlib>
+namespace std
+{
+    class condition_variable
+    {
+    public:
+        condition_variable() noexcept = default;
+        condition_variable(const condition_variable&) = delete;
+        condition_variable& operator=(const condition_variable&) = delete;
+        void notify_one() noexcept
+        {
+        }
+        void notify_all() noexcept
+        {
+        }
+        template<typename Predicate>
+        void wait(unique_lock<mutex>&, Predicate ready)
+        {
+            // Nobody else could ever make it true.
+            if (!ready())
+                abort();
+        }
+    };
+} // namespace std
+    #endif
+#endif

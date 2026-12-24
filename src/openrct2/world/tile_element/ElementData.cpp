@@ -18,31 +18,16 @@
 
 namespace OpenRCT2
 {
-    TileElementType TileElementBase::getType() const
-    {
-        return static_cast<TileElementType>((this->type & kTileElementTypeMask) >> 2);
-    }
-
     void TileElementBase::setType(TileElementType newType)
     {
         this->type &= ~kTileElementTypeMask;
         this->type |= ((EnumValue(newType) << 2) & kTileElementTypeMask);
     }
 
-    Direction TileElementBase::getDirection() const
-    {
-        return this->type & kTileElementDirectionMask;
-    }
-
     void TileElementBase::setDirection(Direction direction)
     {
         this->type &= ~kTileElementDirectionMask;
         this->type |= (direction & kTileElementDirectionMask);
-    }
-
-    bool TileElementBase::isLastForTile() const
-    {
-        return (this->flags & TILE_ELEMENT_FLAG_LAST_TILE) != 0;
     }
 
     void TileElementBase::setLastForTile(bool on)
@@ -53,22 +38,12 @@ namespace OpenRCT2
             flags &= ~TILE_ELEMENT_FLAG_LAST_TILE;
     }
 
-    bool TileElementBase::isInvisible() const
-    {
-        return (this->flags & TILE_ELEMENT_FLAG_INVISIBLE) != 0;
-    }
-
     void TileElementBase::setInvisible(bool on)
     {
         if (on)
             flags |= TILE_ELEMENT_FLAG_INVISIBLE;
         else
             flags &= ~TILE_ELEMENT_FLAG_INVISIBLE;
-    }
-
-    bool TileElementBase::isGhost() const
-    {
-        return (this->flags & TILE_ELEMENT_FLAG_GHOST) != 0;
     }
 
     void TileElementBase::setGhost(bool isGhost)
@@ -83,20 +58,10 @@ namespace OpenRCT2
         }
     }
 
-    uint8_t TileElementBase::getOccupiedQuadrants() const
-    {
-        return flags & kTileElementOccupiedQuadrantsMask;
-    }
-
     void TileElementBase::setOccupiedQuadrants(uint8_t quadrants)
     {
         flags &= ~kTileElementOccupiedQuadrantsMask;
         flags |= (quadrants & kTileElementOccupiedQuadrantsMask);
-    }
-
-    int32_t TileElementBase::getBaseZ() const
-    {
-        return baseHeight * kCoordsZStep;
     }
 
     void TileElementBase::setBaseZ(int32_t newZ)
@@ -104,34 +69,9 @@ namespace OpenRCT2
         baseHeight = (newZ / kCoordsZStep);
     }
 
-    int32_t TileElementBase::getClearanceZ() const
-    {
-        return clearanceHeight * kCoordsZStep;
-    }
-
     void TileElementBase::setClearanceZ(int32_t newZ)
     {
         clearanceHeight = (newZ / kCoordsZStep);
-    }
-
-    const SurfaceElement* TileElementBase::asSurface() const
-    {
-        return as<SurfaceElement>();
-    }
-
-    SurfaceElement* TileElementBase::asSurface()
-    {
-        return as<SurfaceElement>();
-    }
-
-    const PathElement* TileElementBase::asPath() const
-    {
-        return as<PathElement>();
-    }
-
-    PathElement* TileElementBase::asPath()
-    {
-        return as<PathElement>();
     }
 
     void TileElement::clearAs(TileElementType newType)
@@ -254,19 +194,9 @@ namespace OpenRCT2
         edgeColour1 = newColour;
     }
 
-    bool PathElement::isSloped() const
-    {
-        return flags2.has(FootpathElementFlag::isSloped);
-    }
-
     void PathElement::setSloped(bool isSloped)
     {
         flags2.set(FootpathElementFlag::isSloped, isSloped);
-    }
-
-    Direction PathElement::getSlopeDirection() const
-    {
-        return slopeDirection;
     }
 
     void PathElement::setSlopeDirection(Direction newSlope)
@@ -274,21 +204,11 @@ namespace OpenRCT2
         slopeDirection = newSlope;
     }
 
-    bool PathElement::isQueue() const
-    {
-        return (type & FOOTPATH_ELEMENT_TYPE_FLAG_IS_QUEUE) != 0;
-    }
-
     void PathElement::setIsQueue(bool isQueue)
     {
         type &= ~FOOTPATH_ELEMENT_TYPE_FLAG_IS_QUEUE;
         if (isQueue)
             type |= FOOTPATH_ELEMENT_TYPE_FLAG_IS_QUEUE;
-    }
-
-    bool PathElement::hasQueueBanner() const
-    {
-        return flags2.has(FootpathElementFlag::hasQueueBanner);
     }
 
     void PathElement::setHasQueueBanner(bool hasQueueBanner)
@@ -326,11 +246,6 @@ namespace OpenRCT2
         stationIndex = newStationIndex;
     }
 
-    bool PathElement::isWide() const
-    {
-        return (type & FOOTPATH_ELEMENT_TYPE_FLAG_IS_WIDE) != 0;
-    }
-
     void PathElement::setWide(bool isWide)
     {
         type &= ~FOOTPATH_ELEMENT_TYPE_FLAG_IS_WIDE;
@@ -338,19 +253,9 @@ namespace OpenRCT2
             type |= FOOTPATH_ELEMENT_TYPE_FLAG_IS_WIDE;
     }
 
-    uint8_t PathElement::getAddition() const
-    {
-        return additions;
-    }
-
     void PathElement::setAddition(uint8_t newAddition)
     {
         additions = newAddition;
-    }
-
-    bool PathElement::additionIsGhost() const
-    {
-        return flags2.has(FootpathElementFlag::additionIsGhost);
     }
 
     void PathElement::setAdditionIsGhost(bool isGhost)
@@ -389,11 +294,6 @@ namespace OpenRCT2
         type |= (direction << 6);
     }
 
-    RideId PathElement::getRideIndex() const
-    {
-        return rideIndex;
-    }
-
     void PathElement::setRideIndex(RideId newRideIndex)
     {
         rideIndex = newRideIndex;
@@ -411,20 +311,10 @@ namespace OpenRCT2
         rideIndex = RideId::FromUnderlying((rideIndex.ToUnderlying() & 0xff00) | newStatus);
     }
 
-    uint8_t PathElement::getEdges() const
-    {
-        return edgesAndCorners & FOOTPATH_PROPERTIES_EDGES_EDGES_MASK;
-    }
-
     void PathElement::setEdges(uint8_t newEdges)
     {
         edgesAndCorners &= ~FOOTPATH_PROPERTIES_EDGES_EDGES_MASK;
         edgesAndCorners |= (newEdges & FOOTPATH_PROPERTIES_EDGES_EDGES_MASK);
-    }
-
-    uint8_t PathElement::getCorners() const
-    {
-        return edgesAndCorners >> 4;
     }
 
     void PathElement::setCorners(uint8_t newCorners)
@@ -460,13 +350,4 @@ namespace OpenRCT2
         flags2.unset(FootpathElementFlag::isLegacyPathEntry);
     }
 
-    const TrackElement* TileElementBase::asTrack() const
-    {
-        return as<TrackElement>();
-    }
-
-    TrackElement* TileElementBase::asTrack()
-    {
-        return as<TrackElement>();
-    }
 }

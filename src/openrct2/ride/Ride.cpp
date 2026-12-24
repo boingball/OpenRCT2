@@ -861,8 +861,11 @@ namespace OpenRCT2
         // Update stations
         const auto& rtd = getRideTypeDescriptor();
         if (rtd.specialType != RtdSpecialType::maze)
-            for (StationIndex::UnderlyingType i = 0; i < Limits::kMaxStationsPerRide; i++)
-                RideUpdateStation(*this, StationIndex::FromUnderlying(i));
+        {
+            const auto numUsed = getUsedStations().size();
+            for (size_t i = 0; i < numUsed; i++)
+                RideUpdateStation(*this, StationIndex::FromUnderlying(static_cast<StationIndex::UnderlyingType>(i)));
+        }
 
         // Update financial statistics
         numCustomersTimeout++;
@@ -2099,7 +2102,7 @@ namespace OpenRCT2
 
     static void RideEntranceExitConnected(Ride& ride)
     {
-        for (auto& station : ride.getStations())
+        for (const auto& station : ride.getUsedStations())
         {
             auto station_start = station.start;
             auto entrance = station.entrance;

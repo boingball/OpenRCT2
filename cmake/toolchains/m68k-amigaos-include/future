@@ -1,0 +1,116 @@
+/* Added in front of libstdc++ for amiga-gcc builds whose C++ library has no thread support ("Thread model: single").
+ * The Amiga build does its work on the main task (JobPool and BackgroundWorker run jobs at once), so there is nothing
+ * to lock or wait for. A compiler with thread support uses its own classes: these are then left out. */
+#include_next <future>
+#ifndef OPENRCT2_AMIGA_SINGLE_TASK_FUTURE
+    #define OPENRCT2_AMIGA_SINGLE_TASK_FUTURE
+    #ifndef _GLIBCXX_HAS_GTHREADS
+        #include <chrono>
+        #include <exception>
+        #include <functional>
+        #include <memory>
+        #include <optional>
+        #include <type_traits>
+        #include <utility>
+namespace std
+{
+    template<typename Result>
+    struct __single_task_state
+    {
+        optional<conditional_t<is_void_v<Result>, char, Result>> value;
+        exception_ptr error;
+    };
+
+    template<typename Result>
+    class future
+    {
+    public:
+        future() noexcept = default;
+        future(future&&) noexcept = default;
+        future& operator=(future&&) noexcept = default;
+
+        bool valid() const noexcept
+        {
+            return _state != nullptr;
+        }
+        void wait() const
+        {
+        }
+        template<typename Rep, typename Period>
+        future_status wait_for(const chrono::duration<Rep, Period>&) const
+        {
+            return _state->value.has_value() || _state->error ? future_status::ready : future_status::timeout;
+        }
+        Result get()
+        {
+            auto state = std::move(_state);
+            if (state->error)
+                rethrow_exception(state->error);
+            if constexpr (!is_void_v<Result>)
+                return std::move(*state->value);
+        }
+
+    private:
+        template<typename>
+        friend class promise;
+        explicit future(shared_ptr<__single_task_state<Result>> state)
+            : _state(std::move(state))
+        {
+        }
+        shared_ptr<__single_task_state<Result>> _state;
+    };
+
+    template<typename Result>
+    class promise
+    {
+    public:
+        future<Result> get_future()
+        {
+            return future<Result>(_state);
+        }
+        template<typename... Value>
+        void set_value(Value&&... value)
+        {
+            _state->value.emplace(std::forward<Value>(value)...);
+        }
+        void set_exception(exception_ptr error)
+        {
+            _state->error = error;
+        }
+
+    private:
+        shared_ptr<__single_task_state<Result>> _state = make_shared<__single_task_state<Result>>();
+    };
+
+    // Runs the function now: the caller gets a future that is ready.
+    template<typename Function, typename... Args>
+    future<__async_result_of<Function, Args...>> async(launch, Function&& function, Args&&... args)
+    {
+        using Result = __async_result_of<Function, Args...>;
+        promise<Result> done;
+        try
+        {
+            if constexpr (is_void_v<Result>)
+            {
+                std::invoke(std::forward<Function>(function), std::forward<Args>(args)...);
+                done.set_value();
+            }
+            else
+            {
+                done.set_value(std::invoke(std::forward<Function>(function), std::forward<Args>(args)...));
+            }
+        }
+        catch (...)
+        {
+            done.set_exception(current_exception());
+        }
+        return done.get_future();
+    }
+    template<typename Function, typename... Args>
+    future<__async_result_of<Function, Args...>> async(Function&& function, Args&&... args)
+    {
+        return std::async(launch::async, std::forward<Function>(function), std::forward<Args>(args)...);
+    }
+} // namespace std
+    #endif
+#endif

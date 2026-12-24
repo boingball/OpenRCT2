@@ -32,6 +32,7 @@
 #include "Paint.Track.h"
 #include "Paint.Wall.h"
 #include "Segment.h"
+#include "../PaintTileCache.h"
 
 #include <climits>
 
@@ -181,11 +182,13 @@ static void PaintTileElementBase(PaintSession& session, const CoordsXY& origCoor
         PaintAddImageAsParent(session, imageId, { 0, 0, arrowZ }, { { 0, 0, arrowZ + 18 }, { 32, 32, -1 } });
     }
 
-    if (screenMinY + 52 <= session.rt.WorldY())
+    // When the tile is recorded for the tile cache, that does the vertical tests.
+    auto* const recorder = session.TileRecorder;
+    if (recorder == nullptr && screenMinY + 52 <= session.rt.WorldY())
         return;
 
     uint16_t maxHeight = 0;
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
     const SurfaceElement* surfaceElement = nullptr;
     int32_t minBaseZ = INT32_MAX;
 #endif
@@ -197,11 +200,11 @@ static void PaintTileElementBase(PaintSession& session, const CoordsXY& origCoor
             if (element->getType() == TileElementType::surface)
             {
                 maxHeight = std::max(maxHeight, static_cast<uint16_t>(element->asSurface()->getWaterHeight()));
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
                 surfaceElement = element->asSurface();
 #endif
             }
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
             minBaseZ = std::min<int32_t>(minBaseZ, element->getBaseZ());
 #endif
         } while (!(element++)->isLastForTile());
@@ -223,10 +226,10 @@ static void PaintTileElementBase(PaintSession& session, const CoordsXY& origCoor
             gPaintRegionMaxHeight[rx][ry] = static_cast<uint16_t>(maxHeight);
     }
 
-    if (screenMinY - (maxHeight + 32) >= session.rt.WorldY() + session.rt.WorldHeight())
+    if (recorder == nullptr && screenMinY - (maxHeight + 32) >= session.rt.WorldY() + session.rt.WorldHeight())
         return;
 
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
     // Amiga: tighten the "tile lies above the target" test made earlier, with the same 52 px slack. That test assumes
     // the tile's content starts at z = 0; it actually starts at the lowest of the ground, the four neighbouring grounds
     // (the cliff faces run down to them, or to the minimum land height at the map edge) and any element below ground
@@ -235,7 +238,8 @@ static void PaintTileElementBase(PaintSession& session, const CoordsXY& origCoor
     // own-ground test comes first; the neighbours are only looked up for candidates. OPENRCT2_NO_TILE_CULL for A/B.
     static const bool tileCullOff = amiga_env_flag("OPENRCT2_NO_TILE_CULL") != 0;
     if (!tileCullOff && surfaceElement != nullptr && !session.ViewFlags.has(ViewportFlag::clipView)
-        && screenMinY - surfaceElement->getBaseZ() + 52 <= session.rt.WorldY())
+        && (recorder != nullptr ? recorder->extentsOnly
+                                : screenMinY - surfaceElement->getBaseZ() + 52 <= session.rt.WorldY()))
     {
         int32_t minZ = surfaceElement->getBaseZ();
         if (minBaseZ < minZ)
@@ -247,13 +251,25 @@ static void PaintTileElementBase(PaintSession& session, const CoordsXY& origCoor
             const SurfaceElement* n = MapIsLocationValid(pos) ? MapGetSurfaceElementAt(pos) : nullptr;
             minZ = std::min<int32_t>(minZ, n != nullptr ? n->getBaseZ() : kMinimumLandZ);
         }
-        if (screenMinY - minZ + 52 <= session.rt.WorldY())
+        if (recorder != nullptr)
+        {
+            recorder->minZ = minZ;
+        }
+        else if (screenMinY - minZ + 52 <= session.rt.WorldY())
         {
             gPaintSurfaceStat[2]++;
             return;
         }
     }
 #endif
+    if (recorder != nullptr)
+    {
+        recorder->screenMinY = screenMinY;
+        recorder->maxHeight = maxHeight;
+        recorder->hasExtents = true;
+        if (recorder->extentsOnly)
+            return;
+    }
 
     session.SpritePosition.x = coords.x;
     session.SpritePosition.y = coords.y;
@@ -317,7 +333,7 @@ static void PaintTileElementBase(PaintSession& session, const CoordsXY& origCoor
         {
             case TileElementType::surface:
             {
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
                 static const bool skip = amiga_env_flag("OPENRCT2_SKIP_SURFACE") != 0; // measurement aid
                 if (!skip)
 #endif

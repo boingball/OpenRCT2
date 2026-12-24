@@ -9,6 +9,7 @@
 
 #include "Paint.Entity.h"
 
+#include "../GameState.h"
 #include "../drawing/LightFX.h"
 #include "../entity/EntityList.h"
 #include "../entity/Staff.h"
@@ -45,7 +46,7 @@ void EntityPaintSetup(PaintSession& session, const CoordsXY& pos)
 {
     PROFILED_FUNCTION();
     PAINT_PROF_SCOPE(9);
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
     static const bool skip = amiga_env_flag("OPENRCT2_SKIP_ENTITIES") != 0; // measurement aid, not a feature
     if (skip)
         return;
@@ -60,15 +61,48 @@ void EntityPaintSetup(PaintSession& session, const CoordsXY& pos)
         return;
     }
 
-    if (session.rt.zoom_level > ZoomLevel{ 2 })
+    const ZoomLevel zoom = session.rt.zoom_level;
+    if (zoom > ZoomLevel{ 2 })
+    {
+        return;
+    }
+
+    // Most tiles have nobody on them.
+    auto& entities = getGameState().entities;
+    const auto& tileList = entities.getEntityTileList(pos);
+    if (tileList.empty())
     {
         return;
     }
 
     const bool highlightPathIssues = session.ViewFlags.has(ViewportFlag::highlightPathIssues);
+    const bool clipView = session.ViewFlags.has(ViewportFlag::clipView);
+    const int32_t left = session.rt.x;
+    const int32_t top = session.rt.y;
+    const int32_t right = left + session.rt.width;
+    const int32_t bottom = top + session.rt.height;
 
-    for (auto* entity : EntityTileList(pos))
+    for (const auto entityId : tileList)
     {
+        auto* const entity = entities.tryGetEntity(entityId);
+        if (entity == nullptr)
+        {
+            continue;
+        }
+
+        const auto entityPos = entity->getLocation();
+
+        // Is any of it inside the area being painted?
+        const auto screenCoords = Translate3DTo2DWithZ(session.CurrentRotation, entityPos);
+        const int32_t halfWidth = entity->spriteData.width;
+        if (zoom.ApplyInversedTo(screenCoords.y + entity->spriteData.heightMax) <= top
+            || bottom <= zoom.ApplyInversedTo(screenCoords.y - entity->spriteData.heightMin)
+            || right <= zoom.ApplyInversedTo(screenCoords.x - halfWidth)
+            || zoom.ApplyInversedTo(screenCoords.x + halfWidth) <= left)
+        {
+            continue;
+        }
+
         if (highlightPathIssues)
         {
             const auto staff = entity->as<Staff>();
@@ -85,13 +119,11 @@ void EntityPaintSetup(PaintSession& session, const CoordsXY& pos)
             }
         }
 
-        const auto entityPos = entity->getLocation();
-
         // Only paint sprites that are below the clip height and inside the clip selection.
         // Here converting from land/path/etc height scale to pixel height scale.
         // Note: peeps/scenery on slopes will be above the base
         // height of the slope element, and consequently clipped.
-        if (session.ViewFlags.has(ViewportFlag::clipView))
+        if (clipView)
         {
             if (entityPos.z > (gClipHeight * kCoordsZStep))
             {
@@ -110,20 +142,6 @@ void EntityPaintSetup(PaintSession& session, const CoordsXY& pos)
             {
                 continue;
             }
-        }
-
-        auto screenCoords = Translate3DTo2DWithZ(session.CurrentRotation, entity->getLocation());
-        auto spriteRect = ScreenRect(
-            screenCoords - ScreenCoordsXY{ entity->spriteData.width, entity->spriteData.heightMin },
-            screenCoords + ScreenCoordsXY{ entity->spriteData.width, entity->spriteData.heightMax });
-
-        const ZoomLevel zoom = session.rt.zoom_level;
-        if (session.rt.y + session.rt.height <= zoom.ApplyInversedTo(spriteRect.getTop())
-            || zoom.ApplyInversedTo(spriteRect.getBottom()) <= session.rt.y
-            || session.rt.x + session.rt.width <= zoom.ApplyInversedTo(spriteRect.getLeft())
-            || zoom.ApplyInversedTo(spriteRect.getRight()) <= session.rt.x)
-        {
-            continue;
         }
 
         int32_t image_direction = session.CurrentRotation;

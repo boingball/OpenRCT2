@@ -31,12 +31,6 @@ namespace OpenRCT2
         { -1, -1 },
     };
 
-    template<>
-    bool EntityBase::is<MoneyEffect>() const
-    {
-        return type == EntityType::moneyEffect;
-    }
-
     /**
      *
      *  rct2: 0x0067351F

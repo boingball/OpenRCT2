@@ -30,8 +30,21 @@ namespace OpenRCT2::Guard
     AssertBehaviour GetAssertBehaviour();
     void SetAssertBehaviour(AssertBehaviour behaviour);
 
-    void Assert(bool expression, const std::source_location& location = std::source_location::current());
-    void Assert(bool expression, const char* message, ...);
+    void AssertFailed(const std::source_location& location);
+    void AssertFailed(const char* message, ...);
+
+    // The test itself is inline: asserts sit on hot paths and nearly always hold.
+    inline void Assert(bool expression, const std::source_location& location = std::source_location::current())
+    {
+        if (!expression) [[unlikely]]
+            AssertFailed(location);
+    }
+    template<typename... TArgs>
+    inline void Assert(bool expression, const char* message, TArgs... args)
+    {
+        if (!expression) [[unlikely]]
+            AssertFailed(message, args...);
+    }
     void Assert_VA(bool expression, const char* message, va_list args);
     void Fail(const char* message = nullptr, ...);
     void Fail_VA(const char* message, va_list args);

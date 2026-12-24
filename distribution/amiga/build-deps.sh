@@ -45,7 +45,8 @@ cp "$INST/lib/libpng.a" "$INST/lib/libpng16.a"
 step libzip 1.11.4
 fetch https://github.com/nih-at/libzip/releases/download/v1.11.4/libzip-1.11.4.tar.gz libzip-1.11.4.tar.gz
 cd "$WORK"; rm -rf libzip-1.11.4; tar xzf libzip-1.11.4.tar.gz; mkdir libzip-1.11.4/b; cd libzip-1.11.4/b
-cmake .. -DCMAKE_TOOLCHAIN_FILE="$TC" -DAMIGA_PREFIX="$AMIGA" -DAMIGA_CPU_FLAGS="$CPU" -DCMAKE_INSTALL_PREFIX="$INST" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+# Newer amiga-gcc headers declare ftello and fseeko, which libzip replaces with macros: read stdio.h before its compat.h.
+cmake .. -DCMAKE_TOOLCHAIN_FILE="$TC" -DAMIGA_PREFIX="$AMIGA" -DAMIGA_CPU_FLAGS="$CPU" -DCMAKE_INSTALL_PREFIX="$INST" -DCMAKE_C_FLAGS="$CPU -fsigned-char -mcrt=nix20 -include stdio.h" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
   -DENABLE_BZIP2=OFF -DENABLE_LZMA=OFF -DENABLE_ZSTD=ON -DENABLE_OPENSSL=OFF -DENABLE_GNUTLS=OFF -DENABLE_MBEDTLS=OFF -DENABLE_COMMONCRYPTO=OFF -DENABLE_WINDOWS_CRYPTO=OFF \
   -DHAVE_FSEEKO=0 -DHAVE_FTELLO=0 -DHAVE_MEMCPY_S=0 -DHAVE_STRNCPY_S=0 -DHAVE_STRERRORLEN_S=0 -DHAVE_STRERROR_S=0 -DHAVE_STRCASECMP=1 \
   -DHAVE_CLONEFILE=0 -DHAVE_EXPLICIT_BZERO=0 -DHAVE_EXPLICIT_MEMSET=0 -DHAVE_FCHMOD=0 -DHAVE_GETPROGNAME=0 -DHAVE_GETSECURITYINFO=0 \

@@ -18,6 +18,7 @@
 #include "../localisation/StringIdType.h"
 #include "../object/ObjectTypes.h"
 #include "Location.hpp"
+#include "tile_element/PathElement.h"
 
 #include <array>
 
@@ -200,7 +201,32 @@ namespace OpenRCT2
     void FootpathQueueChainReset();
     void FootpathQueueChainPush(RideId rideIndex);
     int32_t FootpathQueueCountConnections(const CoordsXY& position, const PathElement& pathElement);
-    bool FootpathIsZAndDirectionValid(const PathElement& tileElement, int32_t currentZ, Direction currentDirection);
+    inline bool FootpathIsZAndDirectionValid(const PathElement& pathElement, int32_t currentZ, Direction currentDirection)
+    {
+        if (pathElement.isSloped())
+        {
+            int32_t slopeDirection = pathElement.getSlopeDirection();
+            if (slopeDirection == currentDirection)
+            {
+                if (currentZ != pathElement.baseHeight)
+                    return false;
+            }
+            else
+            {
+                slopeDirection = DirectionReverse(slopeDirection);
+                if (slopeDirection != currentDirection)
+                    return false;
+                if (currentZ != pathElement.baseHeight + 2)
+                    return false;
+            }
+        }
+        else
+        {
+            if (currentZ != pathElement.baseHeight)
+                return false;
+        }
+        return true;
+    }
 
     FootpathPlacementResult FootpathGetOnTerrainPlacement(const TileCoordsXY& location);
     FootpathPlacementResult FootpathGetOnTerrainPlacement(const SurfaceElement& surfaceElement);

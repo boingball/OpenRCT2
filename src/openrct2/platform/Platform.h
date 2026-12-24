@@ -34,7 +34,7 @@
     #define MAX_PATH 260
 #endif
 
-#ifndef __amigaos__
+#if !defined(__amigaos__) && !defined(__m68k__) // the big-endian fixes of the Amiga port also serve m68k Linux
 static_assert(
     std::endian::native == std::endian::little, "OpenRCT2 is known to be broken on big endian. Proceed with caution!");
 #endif

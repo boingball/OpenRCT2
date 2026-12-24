@@ -7,6 +7,7 @@
  * OpenRCT2 is licensed under the GNU General Public License version 3.
  *****************************************************************************/
 
+#include "../platform/AmigaTrace.h"
 #include "Drawing.Sprite.h"
 
 #include "../Context.h"
@@ -30,6 +31,7 @@
 
 #include <bit>
 #include <cassert>
+#include <cstring>
 #include <memory>
 #include <stdexcept>
 #include <utility>
@@ -448,7 +450,36 @@ void MaskScalar(
 {
     for (int32_t yy = 0; yy < height; yy++)
     {
-        for (int32_t xx = 0; xx < width; xx++)
+        int32_t xx = 0;
+        // Masks are nearly all runs of nothing and runs of everything: four pixels at a time.
+        for (; xx + 4 <= width; xx += 4)
+        {
+            uint32_t mask, colours;
+            std::memcpy(&mask, maskSrc, 4);
+            if (mask != 0)
+            {
+                std::memcpy(&colours, colourSrc, 4);
+                colours &= mask;
+                if (((colours - 0x01010101u) & ~colours & 0x80808080u) == 0)
+                {
+                    std::memcpy(dst, &colours, 4); // none of them transparent
+                }
+                else if (colours != 0)
+                {
+                    uint8_t pixels[4];
+                    std::memcpy(pixels, &colours, 4);
+                    for (int32_t i = 0; i < 4; i++)
+                    {
+                        if (pixels[i] != 0)
+                            dst[i] = static_cast<PaletteIndex>(pixels[i]);
+                    }
+                }
+            }
+            maskSrc += 4;
+            colourSrc += 4;
+            dst += 4;
+        }
+        for (; xx < width; xx++)
         {
             auto colour = static_cast<PaletteIndex>((*colourSrc) & (*maskSrc));
             if (colour != PaletteIndex::transparent)
@@ -797,7 +828,7 @@ static std::optional<PaletteMap> FASTCALL GfxDrawSpriteGetPalette(ImageId imageI
     return paletteMap;
 }
 
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
 uint32_t gDrawSpriteStat[4] = {}; // sprite draw calls, sprites reaching the blitter, clipped pixel area, remapped/blended
 #endif
 
@@ -805,7 +836,7 @@ void FASTCALL GfxDrawSpriteSoftware(RenderTarget& rt, const ImageId imageId, con
 {
     if (imageId.HasValue())
     {
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
         gDrawSpriteStat[0]++;
 #endif
         auto palette = GfxDrawSpriteGetPalette(imageId);
@@ -1004,7 +1035,7 @@ void FASTCALL GfxDrawSpritePaletteSetSoftware(
     dest_pointer += (zoomLevel.ApplyInversedTo(rt.WorldWidth()) + rt.pitch) * dest_start_y + dest_start_x;
 
     DrawSpriteArgs args(imageId, paletteMap, *g1, source_start_x, source_start_y, width, height, dest_pointer);
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
     gDrawSpriteStat[1]++;
     gDrawSpriteStat[2] += static_cast<uint32_t>(width * height);
     if (imageId.HasPrimary() || imageId.IsBlended())

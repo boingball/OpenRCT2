@@ -344,7 +344,7 @@ void X8DrawingEngine::OnDrawDirtyBlock(int32_t, int32_t, int32_t, int32_t)
 
 void X8DrawingEngine::ConfigureDirtyGrid()
 {
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
     // Smaller blocks: a walking guest then repaints 64x64 px (3 tile columns) instead of 128x128 (5 columns, twice the
     // rows), and the tile walk behind every viewport paint is the most expensive thing a 68k does per frame.
     // The trade turns around in a crowded park, where hundreds of guests scattered over the view mark far more
@@ -368,7 +368,7 @@ void X8DrawingEngine::ConfigureDirtyGrid()
 
 void X8DrawingEngine::DrawAllDirtyBlocks()
 {
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
     // OPENRCT2_DIRTY_MERGE=<percent>: paint each connected dirty patch as one box when it fills at least that
     // much of the box (see InvalidationGrid::coalesce). Fewer, larger viewport paints; off by default.
     static const uint32_t mergePercent = [] {

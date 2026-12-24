@@ -14,12 +14,13 @@
 #include "EntityBase.h"
 #include "../MemoryProfile.h"
 
+#include "../world/Location.hpp"
+
 #include <array>
+#include <cstdlib>
 #include <list>
 #include <string>
 #include <vector>
-
-struct CoordsXY;
 
 namespace OpenRCT2
 {
@@ -151,7 +152,22 @@ namespace OpenRCT2
             }
         }
 
-        EntityBase* tryGetEntity(EntityId spriteIndex);
+        // These few are called for every entity in every tick and every repainted column. They are defined here because
+        // a build without link-time optimisation would otherwise make a call for each.
+        EntityBase* tryGetEntity(EntityId entityIndex)
+        {
+            const auto idx = entityIndex.ToUnderlying();
+            if (idx >= kMaxEntities)
+            {
+                return nullptr;
+            }
+#ifdef __amigaos__
+            Entity_t* chunk = _entityChunks[idx >> kEntityChunkShift];
+            return chunk == nullptr ? nullptr : &chunk[idx & kEntityChunkMask].base;
+#else
+            return &entities[idx].base;
+#endif
+        }
 
         template<typename T>
         T* tryGetEntity(EntityId entityId)
@@ -171,7 +187,10 @@ namespace OpenRCT2
             }
         }
 
-        const std::vector<EntityId>& getEntityTileList(const CoordsXY& spritePos);
+        const std::vector<EntityId>& getEntityTileList(const CoordsXY& spritePos) const
+        {
+            return gEntitySpatialIndex[computeSpatialIndex(spritePos)];
+        }
 
         EntityBase* createEntity(EntityType type);
 
@@ -190,12 +209,28 @@ namespace OpenRCT2
             return static_cast<T*>(createEntityAt(index, T::kEntityType));
         }
 
-        const std::list<EntityId>& getEntityList(EntityType id);
+        const std::list<EntityId>& getEntityList(EntityType id) const
+        {
+            return gEntityLists[EnumValue(id)];
+        }
         uint16_t getMiscEntityCount();
 
         void resetAllEntities();
         void resetEntitySpatialIndices();
-        uint32_t computeSpatialIndex(const CoordsXY& loc) const;
+        uint32_t computeSpatialIndex(const CoordsXY& loc) const
+        {
+            if (loc.isNull())
+                return spatialNullBucket();
+
+            // NOTE: The input coordinate is rotated and can have negative components.
+            const auto tileX = static_cast<uint32_t>(std::abs(loc.x)) / kCoordsXYStep;
+            const auto tileY = static_cast<uint32_t>(std::abs(loc.y)) / kCoordsXYStep;
+
+            if (tileX >= _spatialStride || tileY >= _spatialStride)
+                return spatialNullBucket();
+
+            return tileX * _spatialStride + tileY;
+        }
         uint32_t spatialNullBucket() const
         {
             return _spatialStride * _spatialStride;

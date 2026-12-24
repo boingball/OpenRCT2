@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include "../platform/AmigaTrace.h"
 #include "../core/Money.hpp"
 #include "../drawing/FilterPaletteIds.h"
 #include "../drawing/ImageId.hpp"
@@ -57,18 +58,25 @@ struct PaintStructBoundBox
 
 struct PaintStruct
 {
+    // The sort walks the list by these alone, and linking in a stored tile (see PaintTileCache.h) writes only these:
+    // 16 bytes, one cache line of a 68060.
+    PaintStruct* NextQuadrantEntry;
+    PaintStruct* NextInTile; // the next one the same tile added to the session
+    uint16_t QuadrantIndex;
+    uint8_t SortFlags;
+    ViewportInteractionItem InteractionItem;
+    PaintStruct* Children;
+
     PaintStructBoundBox Bounds;
     AttachedPaintStruct* Attached;
-    PaintStruct* Children;
-    PaintStruct* NextQuadrantEntry;
+    // Rows the image can cover, in world pixels, with some slack for the reduced images of the outer zoom levels.
+    int32_t ScreenTop;
+    int32_t ScreenBottom;
     OpenRCT2::TileElement* Element;
     OpenRCT2::EntityBase* Entity;
     ImageId image_id;
     ScreenCoordsXY ScreenPos;
     CoordsXY MapPos;
-    uint16_t QuadrantIndex;
-    uint8_t SortFlags;
-    ViewportInteractionItem InteractionItem;
 };
 
 struct PaintStringStruct
@@ -130,6 +138,12 @@ struct SupportHeight
 // The maximum size must be kMaximumMapSizeTechnical multiplied by 2 because
 // the quadrant index is based on the x and y components combined.
 static constexpr int32_t MaxPaintQuadrants = kMaximumMapSizeTechnical * 2;
+
+namespace OpenRCT2::PaintTileCache
+{
+    struct Recorder;
+    void* AllocateForRecorder(Recorder& recorder, size_t size);
+} // namespace OpenRCT2::PaintTileCache
 
 struct PaintSessionCore
 {
@@ -203,9 +217,20 @@ struct PaintSession : public PaintSessionCore
 {
     OpenRCT2::Drawing::RenderTarget rt;
     PaintNodeStorage paintEntries;
+    // Set while a tile is painted into the tile cache.
+    OpenRCT2::PaintTileCache::Recorder* TileRecorder = nullptr;
+    bool UseTileCache = false;
 
     PaintStruct* AllocateNormalPaintEntry() noexcept
     {
+        if (TileRecorder != nullptr)
+        {
+            if (void* memory = OpenRCT2::PaintTileCache::AllocateForRecorder(*TileRecorder, sizeof(PaintStruct)))
+            {
+                LastPS = ::new (memory) PaintStruct();
+                return LastPS;
+            }
+        }
         auto* entry = paintEntries.allocate();
         LastPS = entry->AsBasic();
         return LastPS;
@@ -213,6 +238,14 @@ struct PaintSession : public PaintSessionCore
 
     AttachedPaintStruct* AllocateAttachedPaintEntry() noexcept
     {
+        if (TileRecorder != nullptr)
+        {
+            if (void* memory = OpenRCT2::PaintTileCache::AllocateForRecorder(*TileRecorder, sizeof(AttachedPaintStruct)))
+            {
+                LastAttachedPS = ::new (memory) AttachedPaintStruct();
+                return LastAttachedPS;
+            }
+        }
         auto* entry = paintEntries.allocate();
         LastAttachedPS = entry->AsAttached();
         return LastAttachedPS;
@@ -246,8 +279,7 @@ extern uint32_t gPaintProfUs[13];
 extern uint32_t gPaintProfN[13];
 extern uint32_t gPaintSurfaceStat[4]; // surface paints, ground below target, tiles culled above target, entries added
 extern bool gPaintProfEnabled;
-#ifdef __amigaos__
-    #include "../platform/AmigaTrace.h"
+#ifdef OPENRCT2_AMIGA_PAINT
 struct PaintProfScope
 {
     unsigned t0 = 0;

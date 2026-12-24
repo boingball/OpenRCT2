@@ -7,6 +7,7 @@
  * OpenRCT2 is licensed under the GNU General Public License version 3.
  *****************************************************************************/
 
+#include "../platform/AmigaTrace.h"
 #include "Painter.h"
 
 #include "../GameState.h"
@@ -32,7 +33,7 @@
 #include "../world/MapSelection.h"
 #include "../world/TileInspector.h"
 
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
 extern uint32_t gPaintNeighbourCacheSerial;
 #endif
 
@@ -61,7 +62,7 @@ void Painter::Paint(IDrawingEngine& de)
         MapSelection::invalidate();
         VirtualFloorInvalidate(false);
 
-#ifdef __amigaos__
+#ifdef OPENRCT2_AMIGA_PAINT
         // Enables the per-frame ground neighbour cache in Paint.Surface.cpp for exactly this paint.
         static uint32_t paintSerial = 0;
         if (++paintSerial == 0)
@@ -196,7 +197,9 @@ PaintSession* Painter::CreateSession(RenderTarget& rt, ViewportFlags viewFlags, 
     session->Flags = 0;
     session->CurrentRotation = rotation;
 
-    std::fill(std::begin(session->Quadrants), std::end(session->Quadrants), nullptr);
+    // The quadrants are empty: ReleaseSession() clears the few that were used.
+    session->TileRecorder = nullptr;
+    session->UseTileCache = false;
     session->PaintHead = nullptr;
     session->LastPS = nullptr;
     session->LastAttachedPS = nullptr;
@@ -219,6 +222,9 @@ void Painter::ReleaseSession(PaintSession* session)
     PROFILED_FUNCTION();
 
     session->paintEntries.clear();
+    if (session->QuadrantBackIndex <= session->QuadrantFrontIndex)
+        std::fill(
+            session->Quadrants + session->QuadrantBackIndex, session->Quadrants + session->QuadrantFrontIndex + 1, nullptr);
 
     _freePaintSessions.push_back(session);
 }

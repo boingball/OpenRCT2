@@ -1711,6 +1711,7 @@ namespace OpenRCT2
                         cs.readWrite(station.lastPeepInQueue);
                         return true;
                     });
+                    gRideStationLayoutVersion++; // read in place
 
                     cs.readWrite(ride.overallView.x);
                     cs.readWrite(ride.overallView.y);
