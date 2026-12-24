@@ -31,6 +31,7 @@
 
 #include <bit>
 #include <cassert>
+#include <cstring>
 #include <memory>
 #include <stdexcept>
 #include <utility>
@@ -449,7 +450,36 @@ void MaskScalar(
 {
     for (int32_t yy = 0; yy < height; yy++)
     {
-        for (int32_t xx = 0; xx < width; xx++)
+        int32_t xx = 0;
+        // Masks are nearly all runs of nothing and runs of everything: four pixels at a time.
+        for (; xx + 4 <= width; xx += 4)
+        {
+            uint32_t mask, colours;
+            std::memcpy(&mask, maskSrc, 4);
+            if (mask != 0)
+            {
+                std::memcpy(&colours, colourSrc, 4);
+                colours &= mask;
+                if (((colours - 0x01010101u) & ~colours & 0x80808080u) == 0)
+                {
+                    std::memcpy(dst, &colours, 4); // none of them transparent
+                }
+                else if (colours != 0)
+                {
+                    uint8_t pixels[4];
+                    std::memcpy(pixels, &colours, 4);
+                    for (int32_t i = 0; i < 4; i++)
+                    {
+                        if (pixels[i] != 0)
+                            dst[i] = static_cast<PaletteIndex>(pixels[i]);
+                    }
+                }
+            }
+            maskSrc += 4;
+            colourSrc += 4;
+            dst += 4;
+        }
+        for (; xx < width; xx++)
         {
             auto colour = static_cast<PaletteIndex>((*colourSrc) & (*maskSrc));
             if (colour != PaletteIndex::transparent)

@@ -623,7 +623,7 @@ void Vehicle::Loc6DCE02(const Ride& curRide)
 
     _vehicleMotionTrackFlags |= VEHICLE_UPDATE_MOTION_TRACK_FLAG_VEHICLE_AT_STATION;
 
-    for (const auto& station : curRide.getStations())
+    for (const auto& station : curRide.getUsedStations())
     {
         if (TrackLocation != station.start)
         {

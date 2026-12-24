@@ -945,7 +945,7 @@ namespace OpenRCT2
             if (ride == nullptr)
                 continue;
 
-            for (const auto& station : ride->getStations())
+            for (const auto& station : ride->getUsedStations())
             {
                 if (station.entrance.isNull())
                     continue;
@@ -1816,11 +1816,6 @@ namespace OpenRCT2
         return objMgr.GetLoadedObject<FootpathRailingsObject>(entryIndex);
     }
 
-    uint8_t PathElement::getEdgesAndCorners() const
-    {
-        return edgesAndCorners;
-    }
-
     void PathElement::setEdgesAndCorners(uint8_t newEdgesAndCorners)
     {
         edgesAndCorners = newEdgesAndCorners;
@@ -1846,33 +1841,6 @@ namespace OpenRCT2
         }
 
         return ride->getRideTypeDescriptor().flags.has(RtdFlag::supportsLevelCrossings);
-    }
-
-    bool FootpathIsZAndDirectionValid(const PathElement& pathElement, int32_t currentZ, Direction currentDirection)
-    {
-        if (pathElement.isSloped())
-        {
-            int32_t slopeDirection = pathElement.getSlopeDirection();
-            if (slopeDirection == currentDirection)
-            {
-                if (currentZ != pathElement.baseHeight)
-                    return false;
-            }
-            else
-            {
-                slopeDirection = DirectionReverse(slopeDirection);
-                if (slopeDirection != currentDirection)
-                    return false;
-                if (currentZ != pathElement.baseHeight + 2)
-                    return false;
-            }
-        }
-        else
-        {
-            if (currentZ != pathElement.baseHeight)
-                return false;
-        }
-        return true;
     }
 
     FootpathPlacementResult FootpathGetOnTerrainPlacement(const TileCoordsXY& location)

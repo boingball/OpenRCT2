@@ -80,7 +80,8 @@ namespace OpenRCT2
 
     bool gMapLandRightsUpdateSuccess;
 
-    static TilePointerIndex<TileElement> _tileIndex;
+    TilePointerIndex<TileElement> gTileElementIndex;
+    static constexpr auto& _tileIndex = gTileElementIndex;
     static TilePointerIndex<TileElement> _tileIndexStash;
     static std::vector<TileElement> _tileElementsStash;
     static size_t _tileElementsInUse;
@@ -318,28 +319,6 @@ namespace OpenRCT2
     void TileElementIteratorRestartForTile(TileElementIterator* it)
     {
         it->element = nullptr;
-    }
-
-    static bool IsTileLocationValid(const TileCoordsXY& coords)
-    {
-        const bool is_x_valid = coords.x < kMaximumMapSizeTechnical && coords.x >= 0;
-        const bool is_y_valid = coords.y < kMaximumMapSizeTechnical && coords.y >= 0;
-        return is_x_valid && is_y_valid;
-    }
-
-    TileElement* MapGetFirstElementAt(const TileCoordsXY& tilePos)
-    {
-        if (!IsTileLocationValid(tilePos))
-        {
-            LOG_VERBOSE("Trying to access element outside of range");
-            return nullptr;
-        }
-        return _tileIndex.GetFirstElementAt(tilePos);
-    }
-
-    TileElement* MapGetFirstElementAt(const CoordsXY& elementPos)
-    {
-        return MapGetFirstElementAt(TileCoordsXY{ elementPos });
     }
 
     TileElement* MapGetNthElementAt(const CoordsXY& coords, int32_t n)
@@ -785,13 +764,6 @@ namespace OpenRCT2
                 return (31 - (coords.y & 31)) / 2;
         }
         return 0;
-    }
-
-    bool MapIsLocationValid(const CoordsXY& coords)
-    {
-        const bool is_x_valid = coords.x < kMaximumMapSizeBig && coords.x >= 0;
-        const bool is_y_valid = coords.y < kMaximumMapSizeBig && coords.y >= 0;
-        return is_x_valid && is_y_valid;
     }
 
     bool MapIsEdge(const CoordsXY& coords)

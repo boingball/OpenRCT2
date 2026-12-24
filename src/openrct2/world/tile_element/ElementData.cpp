@@ -194,19 +194,9 @@ namespace OpenRCT2
         edgeColour1 = newColour;
     }
 
-    bool PathElement::isSloped() const
-    {
-        return flags2.has(FootpathElementFlag::isSloped);
-    }
-
     void PathElement::setSloped(bool isSloped)
     {
         flags2.set(FootpathElementFlag::isSloped, isSloped);
-    }
-
-    Direction PathElement::getSlopeDirection() const
-    {
-        return slopeDirection;
     }
 
     void PathElement::setSlopeDirection(Direction newSlope)
@@ -214,21 +204,11 @@ namespace OpenRCT2
         slopeDirection = newSlope;
     }
 
-    bool PathElement::isQueue() const
-    {
-        return (type & FOOTPATH_ELEMENT_TYPE_FLAG_IS_QUEUE) != 0;
-    }
-
     void PathElement::setIsQueue(bool isQueue)
     {
         type &= ~FOOTPATH_ELEMENT_TYPE_FLAG_IS_QUEUE;
         if (isQueue)
             type |= FOOTPATH_ELEMENT_TYPE_FLAG_IS_QUEUE;
-    }
-
-    bool PathElement::hasQueueBanner() const
-    {
-        return flags2.has(FootpathElementFlag::hasQueueBanner);
     }
 
     void PathElement::setHasQueueBanner(bool hasQueueBanner)
@@ -266,11 +246,6 @@ namespace OpenRCT2
         stationIndex = newStationIndex;
     }
 
-    bool PathElement::isWide() const
-    {
-        return (type & FOOTPATH_ELEMENT_TYPE_FLAG_IS_WIDE) != 0;
-    }
-
     void PathElement::setWide(bool isWide)
     {
         type &= ~FOOTPATH_ELEMENT_TYPE_FLAG_IS_WIDE;
@@ -278,19 +253,9 @@ namespace OpenRCT2
             type |= FOOTPATH_ELEMENT_TYPE_FLAG_IS_WIDE;
     }
 
-    uint8_t PathElement::getAddition() const
-    {
-        return additions;
-    }
-
     void PathElement::setAddition(uint8_t newAddition)
     {
         additions = newAddition;
-    }
-
-    bool PathElement::additionIsGhost() const
-    {
-        return flags2.has(FootpathElementFlag::additionIsGhost);
     }
 
     void PathElement::setAdditionIsGhost(bool isGhost)
@@ -329,11 +294,6 @@ namespace OpenRCT2
         type |= (direction << 6);
     }
 
-    RideId PathElement::getRideIndex() const
-    {
-        return rideIndex;
-    }
-
     void PathElement::setRideIndex(RideId newRideIndex)
     {
         rideIndex = newRideIndex;
@@ -351,20 +311,10 @@ namespace OpenRCT2
         rideIndex = RideId::FromUnderlying((rideIndex.ToUnderlying() & 0xff00) | newStatus);
     }
 
-    uint8_t PathElement::getEdges() const
-    {
-        return edgesAndCorners & FOOTPATH_PROPERTIES_EDGES_EDGES_MASK;
-    }
-
     void PathElement::setEdges(uint8_t newEdges)
     {
         edgesAndCorners &= ~FOOTPATH_PROPERTIES_EDGES_EDGES_MASK;
         edgesAndCorners |= (newEdges & FOOTPATH_PROPERTIES_EDGES_EDGES_MASK);
-    }
-
-    uint8_t PathElement::getCorners() const
-    {
-        return edgesAndCorners >> 4;
     }
 
     void PathElement::setCorners(uint8_t newCorners)

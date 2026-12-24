@@ -144,6 +144,63 @@ namespace OpenRCT2
 
         bool isLevelCrossing(const CoordsXY& coords) const;
     };
+
+    // Asked of every path tile that a guest walks on, a route is searched through or a column is painted from. Defined here
+    // because a build without link-time optimisation would otherwise make a call for each.
+    inline bool PathElement::isSloped() const
+    {
+        return flags2.has(FootpathElementFlag::isSloped);
+    }
+
+    inline Direction PathElement::getSlopeDirection() const
+    {
+        return slopeDirection;
+    }
+
+    inline bool PathElement::isQueue() const
+    {
+        return (type & FOOTPATH_ELEMENT_TYPE_FLAG_IS_QUEUE) != 0;
+    }
+
+    inline bool PathElement::hasQueueBanner() const
+    {
+        return flags2.has(FootpathElementFlag::hasQueueBanner);
+    }
+
+    inline bool PathElement::isWide() const
+    {
+        return (type & FOOTPATH_ELEMENT_TYPE_FLAG_IS_WIDE) != 0;
+    }
+
+    inline RideId PathElement::getRideIndex() const
+    {
+        return rideIndex;
+    }
+
+    inline uint8_t PathElement::getEdges() const
+    {
+        return edgesAndCorners & FOOTPATH_PROPERTIES_EDGES_EDGES_MASK;
+    }
+
+    inline uint8_t PathElement::getCorners() const
+    {
+        return edgesAndCorners >> 4;
+    }
+
+    inline uint8_t PathElement::getEdgesAndCorners() const
+    {
+        return edgesAndCorners;
+    }
+
+    inline uint8_t PathElement::getAddition() const
+    {
+        return additions;
+    }
+
+    inline bool PathElement::additionIsGhost() const
+    {
+        return flags2.has(FootpathElementFlag::additionIsGhost);
+    }
     static_assert(sizeof(PathElement) == kTileElementSize);
 #pragma pack(pop)
 } // namespace OpenRCT2

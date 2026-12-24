@@ -209,17 +209,38 @@ namespace OpenRCT2
     RideMode& operator++(RideMode& d, int);
     using RideModes = FlagHolder<uint64_t, RideMode>;
 
+    // Goes up whenever a station is placed, moved or removed on any ride; see Ride::getUsedStations().
+    extern uint32_t gRideStationLayoutVersion;
+
+    // A station's start, entrance or exit. A plain coordinate, except that giving it a value is noticed.
+    template<typename T>
+    struct RideStationLocation : public T
+    {
+        RideStationLocation() = default;
+        RideStationLocation(const RideStationLocation&) = default;
+        RideStationLocation& operator=(const RideStationLocation& other)
+        {
+            return *this = static_cast<const T&>(other);
+        }
+        RideStationLocation& operator=(const T& other)
+        {
+            T::operator=(other);
+            gRideStationLayoutVersion++;
+            return *this;
+        }
+    };
+
     struct RideStation
     {
         static constexpr uint8_t kNoTrain = std::numeric_limits<uint8_t>::max();
 
-        CoordsXY start;
+        RideStationLocation<CoordsXY> start;
         uint8_t height{};
         uint8_t length{};
         uint8_t depart{};
         uint8_t trainAtStation{ kNoTrain };
-        TileCoordsXYZD entrance;
-        TileCoordsXYZD exit;
+        RideStationLocation<TileCoordsXYZD> entrance;
+        RideStationLocation<TileCoordsXYZD> exit;
         int32_t segmentLength{}; // Length of track between this station and the next.
         uint16_t segmentTime{};  // Time for train to reach the next station from this station.
         uint8_t queueTime{};
@@ -453,6 +474,9 @@ namespace OpenRCT2
 
     private:
         std::array<RideStation, Limits::kMaxStationsPerRide> stations{};
+        mutable uint32_t _usedStationsVersion{};
+        mutable uint16_t _usedStations{};
+        size_t countUsedStations() const;
 
     public:
         uint8_t numInversions{};
@@ -466,6 +490,15 @@ namespace OpenRCT2
         const RideStation& getStation(StationIndex stationIndex = StationIndex::FromUnderlying(0)) const;
         std::span<RideStation> getStations();
         std::span<const RideStation> getStations() const;
+
+        // The stations up to the last one that has a start, an entrance or an exit: all the rest are empty. The table has
+        // room for 255 stations and is bigger than a 68060's data cache, so whatever runs every tick or for every guest
+        // should look at these and not at getStations(). There can still be empty ones in between.
+        std::span<const RideStation> getUsedStations() const
+        {
+            const auto count = _usedStationsVersion == gRideStationLayoutVersion ? _usedStations : countUsedStations();
+            return std::span<const RideStation>(stations).first(count);
+        }
         StationIndex getStationIndex(const RideStation* station) const;
 
         // Returns the logical station number from the given station. Index 0 = station 1, index 1 = station 2. It accounts for

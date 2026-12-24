@@ -13,6 +13,24 @@ namespace OpenRCT2
         return stations[stationIndex.ToUnderlying()];
     }
 
+    // Not 0: a ride that has never counted its stations must not believe it has.
+    uint32_t gRideStationLayoutVersion = 1;
+
+    size_t Ride::countUsedStations() const
+    {
+        size_t count = stations.size();
+        while (count > 0)
+        {
+            const auto& station = stations[count - 1];
+            if (!station.start.isNull() || !station.entrance.isNull() || !station.exit.isNull())
+                break;
+            count--;
+        }
+        _usedStations = static_cast<uint16_t>(count);
+        _usedStationsVersion = gRideStationLayoutVersion;
+        return count;
+    }
+
     std::span<RideStation> Ride::getStations()
     {
         return stations;

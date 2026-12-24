@@ -12,6 +12,8 @@
 #include "../Identifiers.h"
 #include "Location.hpp"
 #include "MapOwnership.h"
+#include "MapLimits.h"
+#include "TilePointerIndex.hpp"
 #include "tile_element/TileElement.h"
 
 #include <array>
@@ -68,8 +70,22 @@ namespace OpenRCT2
 
     void MapCountRemainingLandRights();
     void MapStripGhostFlagFromElements();
-    TileElement* MapGetFirstElementAt(const CoordsXY& elementPos);
-    TileElement* MapGetFirstElementAt(const TileCoordsXY& tilePos);
+
+    extern TilePointerIndex<TileElement> gTileElementIndex; // where each tile's elements start
+    // nullptr for a tile outside the map
+    inline TileElement* MapGetFirstElementAt(const TileCoordsXY& tilePos)
+    {
+        if (static_cast<uint32_t>(tilePos.x) >= static_cast<uint32_t>(kMaximumMapSizeTechnical)
+            || static_cast<uint32_t>(tilePos.y) >= static_cast<uint32_t>(kMaximumMapSizeTechnical))
+        {
+            return nullptr;
+        }
+        return gTileElementIndex.GetFirstElementAt(tilePos);
+    }
+    inline TileElement* MapGetFirstElementAt(const CoordsXY& elementPos)
+    {
+        return MapGetFirstElementAt(TileCoordsXY{ elementPos });
+    }
     TileElement* MapGetNthElementAt(const CoordsXY& coords, int32_t n);
     TileElement* MapGetFirstTileElementWithBaseHeightBetween(const TileCoordsXYRangedZ& loc, TileElementType type);
     void MapSetTileElement(const TileCoordsXY& tilePos, TileElement* elements);
@@ -88,7 +104,11 @@ namespace OpenRCT2
     uint8_t MapGetLowestLandHeight(const MapRange& range);
     bool MapCoordIsConnected(const TileCoordsXYZ& loc, Direction faceDirection);
     void MapUpdatePathWideFlags();
-    bool MapIsLocationValid(const CoordsXY& coords);
+    inline bool MapIsLocationValid(const CoordsXY& coords)
+    {
+        return static_cast<uint32_t>(coords.x) < static_cast<uint32_t>(kMaximumMapSizeBig)
+            && static_cast<uint32_t>(coords.y) < static_cast<uint32_t>(kMaximumMapSizeBig);
+    }
     bool MapIsEdge(const CoordsXY& coords);
     bool MapCanBuildAt(const CoordsXYZ& loc);
     bool MapIsLocationOwned(const CoordsXYZ& loc);

@@ -652,6 +652,20 @@ namespace OpenRCT2::PathFinding
         return xDelta + yDelta + zDelta;
     }
 
+    // What stays the same throughout one search: passed as one reference, because the search calls itself for every tile
+    // of every route it tries.
+    struct HeuristicSearchContext
+    {
+        const TileCoordsXYZ& goal;
+        const Peep& peep;
+        uint16_t* endScore;
+        uint8_t* endJunctions;
+        TileCoordsXYZ* junctionList; // [16]
+        uint8_t* directionList;      // [16]
+        TileCoordsXYZ* endXYZ;
+        uint8_t* endSteps;
+    };
+
     /**
      * Searches for the tile with the best heuristic score within the search limits
      * starting from the given tile x,y,z and going in the given direction test_edge.
@@ -729,11 +743,11 @@ namespace OpenRCT2::PathFinding
      *  rct2: 0x0069A997
      */
     static void PeepPathfindHeuristicSearch(
-        PathFindingState& state, TileCoordsXYZ loc, const TileCoordsXYZ& goal, const Peep& peep,
-        TileElement* currentTileElement, const bool inPatrolArea, uint8_t numSteps, uint16_t* endScore, Direction testEdge,
-        uint8_t* endJunctions, TileCoordsXYZ junctionList[16], uint8_t directionList[16], TileCoordsXYZ* endXYZ,
-        uint8_t* endSteps)
+        PathFindingState& state, const HeuristicSearchContext& context, TileCoordsXYZ loc, TileElement* currentTileElement,
+        const bool inPatrolArea, uint8_t numSteps, Direction testEdge)
     {
+        const auto& [goal, peep, endScore, endJunctions, junctionList, directionList, endXYZ, endSteps] = context;
+
         PathSearchResult searchResult = PathSearchResult::failed;
 
         bool currentElementIsWide = currentTileElement->asPath()->isWide();
@@ -1242,8 +1256,7 @@ namespace OpenRCT2::PathFinding
                 }
 
                 PeepPathfindHeuristicSearch(
-                    state, { loc.x, loc.y, height }, goal, peep, tileElement, nextInPatrolArea, numSteps, endScore,
-                    nextTestEdge, endJunctions, junctionList, directionList, endXYZ, endSteps);
+                    state, context, { loc.x, loc.y, height }, tileElement, nextInPatrolArea, numSteps, nextTestEdge);
                 state.junctionCount = savedNumJunctions;
 
                 LogPathfinding(
@@ -1531,9 +1544,10 @@ namespace OpenRCT2::PathFinding
                 LogPathfinding(
                     &peep, "Pathfind searching in direction: %d from %d,%d,%d", testEdge, loc.x >> 5, loc.y >> 5, loc.z);
 
+                const HeuristicSearchContext context{ goal,    peep,          &score, &endJunctions, endJunctionList,
+                                                      endDirectionList, &endXYZ, &endSteps };
                 PeepPathfindHeuristicSearch(
-                    state, { loc.x, loc.y, height }, goal, peep, firstTileElement, inPatrolArea, 0, &score, testEdge,
-                    &endJunctions, endJunctionList, endDirectionList, &endXYZ, &endSteps);
+                    state, context, { loc.x, loc.y, height }, firstTileElement, inPatrolArea, 0, testEdge);
                 gPathStat[2]++;
                 gPathStat[3] += static_cast<uint32_t>(maxTilesChecked / numEdges - state.countTilesChecked);
                 if (state.countTilesChecked <= 0)
@@ -2149,7 +2163,7 @@ namespace OpenRCT2::PathFinding
         int32_t numEntranceStations = 0;
         BitSet<Limits::kMaxStationsPerRide> entranceStations = {};
 
-        for (const auto& station : ride->getStations())
+        for (const auto& station : ride->getUsedStations())
         {
             // Skip if stationNum has no entrance (so presumably an exit only station)
             if (station.entrance.isNull())

@@ -31,21 +31,6 @@ namespace OpenRCT2
         return static_cast<uint16_t>(_freeIdList.size());
     }
 
-    EntityBase* EntityRegistry::tryGetEntity(EntityId entityIndex)
-    {
-        const auto idx = entityIndex.ToUnderlying();
-        if (idx >= kMaxEntities)
-        {
-            return nullptr;
-        }
-#ifdef __amigaos__
-        Entity_t* chunk = _entityChunks[idx >> kEntityChunkShift];
-        return chunk == nullptr ? nullptr : &chunk[idx & kEntityChunkMask].base;
-#else
-        return &entities[idx].base;
-#endif
-    }
-
     EntityBase* EntityRegistry::getEntity(EntityId entityIndex)
     {
         if (entityIndex.IsNull())
@@ -54,11 +39,6 @@ namespace OpenRCT2
         }
         Guard::Assert(entityIndex.ToUnderlying() < kMaxEntities, "Tried getting entity %u", entityIndex.ToUnderlying());
         return tryGetEntity(entityIndex);
-    }
-
-    const std::vector<EntityId>& EntityRegistry::getEntityTileList(const CoordsXY& spritePos)
-    {
-        return gEntitySpatialIndex[computeSpatialIndex(spritePos)];
     }
 
     void EntityRegistry::resetEntityLists()
@@ -80,11 +60,6 @@ namespace OpenRCT2
             elem = EntityId::FromUnderlying(nextId);
             nextId++;
         });
-    }
-
-    const std::list<EntityId>& EntityRegistry::getEntityList(const EntityType id)
-    {
-        return gEntityLists[EnumValue(id)];
     }
 
     void EntityRegistry::resetEntitySpatialIndices()
@@ -193,22 +168,6 @@ namespace OpenRCT2
         Algorithm::sortedInsert(spatialVector, entity.id);
 
         entity.spatialIndex = newIndex;
-    }
-
-    uint32_t EntityRegistry::computeSpatialIndex(const CoordsXY& loc) const
-    {
-        if (loc.isNull())
-            return spatialNullBucket();
-
-        // NOTE: The input coordinate is rotated and can have negative components.
-        const auto tileX = std::abs(loc.x) / kCoordsXYStep;
-        const auto tileY = std::abs(loc.y) / kCoordsXYStep;
-
-        const auto stride = static_cast<int32_t>(_spatialStride);
-        if (tileX >= stride || tileY >= stride)
-            return spatialNullBucket();
-
-        return static_cast<uint32_t>(tileX) * _spatialStride + static_cast<uint32_t>(tileY);
     }
 
     // For a freshly constructed, empty registry only. Existing populated
