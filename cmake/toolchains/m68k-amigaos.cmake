@@ -19,7 +19,8 @@ set(AMIGA_CPU_FLAGS "-m68020 -msoft-float" CACHE STRING "CPU/FPU flags")
 # (std::min/max/clamp deduction, overloads), so the builtin type macros are
 # redefined before every translation unit.
 set(CMAKE_C_FLAGS_INIT   "${AMIGA_CPU_FLAGS} -fsigned-char -mcrt=nix20")
-set(CMAKE_CXX_FLAGS_INIT "${AMIGA_CPU_FLAGS} -fsigned-char -mcrt=nix20 -include ${CMAKE_CURRENT_LIST_DIR}/m68k-amigaos-int32.h")
+set(CMAKE_CXX_FLAGS_INIT "${AMIGA_CPU_FLAGS} -fsigned-char -mcrt=nix20 -include ${CMAKE_CURRENT_LIST_DIR}/m68k-amigaos-int32.h -isystem ${CMAKE_CURRENT_LIST_DIR}/m68k-amigaos-include")
+# m68k-amigaos-include holds std::mutex and friends for compilers without C++ thread support.
 # open4's -m68060 selects libm060 even with -msoft-float. Its CPU
 # aliases still select libm060 when -m68000 is also present. Keep compile
 # FLAGS out of the final link rule so the driver sees only the runtime CPU.

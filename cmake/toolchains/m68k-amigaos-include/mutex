@@ -1,0 +1,35 @@
+/* Added in front of libstdc++ for amiga-gcc builds whose C++ library has no thread support ("Thread model: single").
+ * The Amiga build does its work on the main task (JobPool and BackgroundWorker run jobs at once), so there is nothing
+ * to lock or wait for. A compiler with thread support uses its own classes: these are then left out. */
+#include_next <mutex>
+#ifndef OPENRCT2_AMIGA_SINGLE_TASK_MUTEX
+    #define OPENRCT2_AMIGA_SINGLE_TASK_MUTEX
+    #ifndef _GLIBCXX_HAS_GTHREADS
+        #ifdef OPENRCT2_AMIGA_THREADS
+            #error OPENRCT2_AMIGA_THREADS needs a compiler with C++ thread support
+        #endif
+namespace std
+{
+    class mutex
+    {
+    public:
+        constexpr mutex() noexcept = default;
+        mutex(const mutex&) = delete;
+        mutex& operator=(const mutex&) = delete;
+        void lock() noexcept
+        {
+        }
+        bool try_lock() noexcept
+        {
+            return true;
+        }
+        void unlock() noexcept
+        {
+        }
+    };
+    class recursive_mutex : public mutex
+    {
+    };
+} // namespace std
+    #endif
+#endif

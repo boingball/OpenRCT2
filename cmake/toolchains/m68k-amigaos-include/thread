@@ -1,0 +1,8 @@
+/* Added in front of libstdc++ for amiga-gcc builds whose C++ library has no thread support ("Thread model: single").
+ * The Amiga build does its work on the main task (JobPool and BackgroundWorker run jobs at once), so there is nothing
+ * to lock or wait for. A compiler with thread support uses its own classes: these are then left out. */
+#include_next <thread>
+#ifndef _GLIBCXX_HAS_GTHREADS
+    #undef OPENRCT2_NO_THREADS
+    #define OPENRCT2_NO_THREADS
+#endif

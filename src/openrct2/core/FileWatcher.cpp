@@ -162,7 +162,9 @@ FileWatcher::FileWatcher(u8string_view directoryPath)
 #else
     throw std::runtime_error("FileWatcher not supported on this platform.");
 #endif
+#ifndef OPENRCT2_NO_THREADS
     _watchThread = std::thread(&FileWatcher::WatchDirectory, this);
+#endif
 }
 
 FileWatcher::~FileWatcher()

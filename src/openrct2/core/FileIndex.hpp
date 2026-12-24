@@ -22,6 +22,7 @@
 #include "../platform/AmigaTrace.h"
 #include "../platform/Platform.h"
 
+#include <atomic>
 #include <chrono>
 #include <list>
 #include <string>

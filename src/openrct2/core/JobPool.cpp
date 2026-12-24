@@ -33,10 +33,12 @@ JobPool::JobPool(size_t maxThreads)
 #if defined(__amigaos__) && defined(__m68k__)
     AMIGA_TRACE(maxThreads ? "jobs: starting worker threads (Amiga maximum two)" : "jobs: inline execution, no worker threads");
 #endif
+#ifndef OPENRCT2_NO_THREADS
     for (size_t n = 0; n < maxThreads; n++)
     {
         _threads.emplace_back(&JobPool::ProcessQueue, this);
     }
+#endif
 }
 
 JobPool::~JobPool()
