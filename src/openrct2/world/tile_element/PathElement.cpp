@@ -102,14 +102,12 @@ namespace OpenRCT2
 
     const FootpathSurfaceObject* PathElement::getSurfaceEntry() const
     {
-        auto& objMgr = GetContext()->GetObjectManager();
-        return objMgr.GetLoadedObject<FootpathSurfaceObject>(getSurfaceEntryIndex());
+        return GetLoadedObjectDirect<FootpathSurfaceObject>(getSurfaceEntryIndex());
     }
 
     const FootpathRailingsObject* PathElement::getRailingsEntry() const
     {
-        auto& objMgr = GetContext()->GetObjectManager();
-        return objMgr.GetLoadedObject<FootpathRailingsObject>(getRailingsEntryIndex());
+        return GetLoadedObjectDirect<FootpathRailingsObject>(getRailingsEntryIndex());
     }
 
     bool PathElement::shouldDrawPathOverSupports() const

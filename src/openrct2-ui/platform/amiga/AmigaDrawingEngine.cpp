@@ -8,12 +8,14 @@
 
     #include "../../drawing/engines/DrawingEngineFactory.hpp"
     #include "AmigaWindow.h"
+    #include "amiga_rain.h"
     #include "amiga_ui.h"
 
     #include <memory>
     #include <openrct2/config/Config.h>
     #include <openrct2/core/String.hpp>
     #include <openrct2/drawing/IDrawingEngine.h>
+    #include <openrct2/drawing/WeatherDrawer.h>
     #include <openrct2/drawing/X8DrawingEngine.h>
     #include <openrct2/interface/Viewport.h>
     #include <openrct2/interface/Window.h>
@@ -31,9 +33,21 @@ using namespace OpenRCT2;
 using namespace OpenRCT2::Drawing;
 using namespace OpenRCT2::Ui;
 
+// Collects the drops for the hardware sprites instead of painting them into the picture.
+struct SpriteWeatherDrawer final : public IWeatherDrawer
+{
+    void Draw(
+        RenderTarget& rt, int32_t x, int32_t y, int32_t width, int32_t height, int32_t xStart, int32_t yStart,
+        const uint8_t* weatherpattern) override
+    {
+        amiga_rain_pattern(x, y, width, height, xStart, yStart, weatherpattern);
+    }
+};
+
 class AmigaDrawingEngine final : public X8DrawingEngine
 {
 private:
+    SpriteWeatherDrawer _spriteWeather;
     IUiContext& _uiContext;
     // Union of the dirty blocks drawn this frame; only this region is pushed to the RTG screen.
     int32_t _dbX0 = 0, _dbY0 = 0, _dbX1 = 0, _dbY1 = 0;
@@ -151,8 +165,22 @@ public:
 
     void PaintWeather() override
     {
+        const bool drawn = weatherIsDrawn();
+        if (!drawn)
+        {
+            amiga_ui_weather_off();
+            return;
+        }
+        // The colour of the longest part of a drop stands for all of it: sprites have one colour here.
+        static const bool noSprites = amiga_env_flag("OPENRCT2_NO_SPRITE_RAIN") != 0;
+        const bool snow = Weather::isSnowing() || Weather::isTransitioningToSnow();
+        if (!noSprites && amiga_ui_weather_begin(snow ? kSnowPattern[5] : kRainPattern[5]))
+        {
+            DrawWeather(*getRT(), &_spriteWeather);
+            amiga_ui_weather_end();
+            return;
+        }
         X8DrawingEngine::PaintWeather();
-        if (weatherIsDrawn())
         {
             markWholeScreenDirty();
             _weatherDrawn = true;
@@ -254,11 +282,11 @@ public:
             unsigned dt = now - t0;
             AMIGA_TRACE(
                 String::stdFormat(
-                    "gfx: %u frames in %u ms = %u.%02u fps; rasterise %u ms, blit %u ms for %lu kpx (%s); viewport paints %u: "
+                    "gfx: %u frames in %u ms = %u.%02u fps; rasterise %u ms, blit %u ms for %lu kpx (%s, %lu KB to Chip); viewport paints %u: "
                     "generate %u, sort %u, draw %u ms, %u columns",
                     frames, dt, dt ? frames * 1000u / dt : 0u, dt ? (frames * 100000u / dt) % 100u : 0u, _msRaster, _msBlit,
                     _pxBlit / 1000ul, amiga_ui_blit_method() == 2 ? "AGA c2p8" :
-                        (amiga_ui_blit_method() == 1 ? "direct" : "chunky"), gViewportPaintStat[0],
+                        (amiga_ui_blit_method() == 1 ? "direct" : "chunky"), amiga_ui_chip_written() / 1024, gViewportPaintStat[0],
                     gViewportPaintStat[1], gViewportPaintStat[2], gViewportPaintStat[3], gViewportPaintStat[4])
                     .c_str());
             for (auto& v : gViewportPaintStat)

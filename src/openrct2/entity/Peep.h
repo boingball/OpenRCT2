@@ -449,8 +449,14 @@ namespace OpenRCT2
         void switchToSpecialSprite(uint8_t special_sprite_id);
         void stateReset();
         [[nodiscard]] uint8_t getNextDirection() const;
-        bool getNextIsSloped() const;
-        bool getNextIsSurface() const;
+        bool getNextIsSloped() const
+        {
+            return nextFlags & PEEP_NEXT_FLAG_IS_SLOPED;
+        }
+        bool getNextIsSurface() const
+        {
+            return nextFlags & PEEP_NEXT_FLAG_IS_SURFACE;
+        }
         void setNextFlags(uint8_t next_direction, bool is_sloped, bool is_surface);
         bool canBePickedUp() const;
         void pickup();
@@ -461,9 +467,18 @@ namespace OpenRCT2
         void formatNameTo(Formatter&) const;
         [[nodiscard]] std::string getName() const;
         bool setName(std::string_view value);
-        bool isActionWalking() const;
-        bool isActionIdle() const;
-        bool isActionInterruptable() const;
+        bool isActionWalking() const
+        {
+            return action == PeepActionType::walking;
+        }
+        bool isActionIdle() const
+        {
+            return action == PeepActionType::idle;
+        }
+        bool isActionInterruptable() const
+        {
+            return isActionIdle() || isActionWalking();
+        }
         bool isActionInterruptableSafely() const;
 
         // Reset the peep's stored goal, which means they will forget any stored pathfinding history

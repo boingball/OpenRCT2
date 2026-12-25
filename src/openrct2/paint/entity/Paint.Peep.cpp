@@ -27,8 +27,7 @@ BaseImageAndOffset PaintPeepGetBaseImageAndOffset(const Peep& peep, Direction di
         imageOffset = 0;
     }
 
-    auto& objManager = GetContext()->GetObjectManager();
-    auto* animObj = objManager.GetLoadedObject<PeepAnimationsObject>(peep.animationObjectIndex);
+    auto* animObj = GetLoadedObjectDirect<PeepAnimationsObject>(peep.animationObjectIndex);
 
     ImageIndex baseImageId = animObj->GetPeepAnimation(peep.animationGroup, actionAnimationGroup).baseImage;
 

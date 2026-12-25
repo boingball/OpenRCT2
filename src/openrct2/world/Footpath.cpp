@@ -1800,20 +1800,17 @@ namespace OpenRCT2
 
     const FootpathObject* GetLegacyFootpathEntry(ObjectEntryIndex entryIndex)
     {
-        auto& objMgr = GetContext()->GetObjectManager();
-        return objMgr.GetLoadedObject<FootpathObject>(entryIndex);
+        return GetLoadedObjectDirect<FootpathObject>(entryIndex);
     }
 
     const FootpathSurfaceObject* GetPathSurfaceEntry(ObjectEntryIndex entryIndex)
     {
-        auto& objMgr = GetContext()->GetObjectManager();
-        return objMgr.GetLoadedObject<FootpathSurfaceObject>(entryIndex);
+        return GetLoadedObjectDirect<FootpathSurfaceObject>(entryIndex);
     }
 
     const FootpathRailingsObject* GetPathRailingsEntry(ObjectEntryIndex entryIndex)
     {
-        auto& objMgr = GetContext()->GetObjectManager();
-        return objMgr.GetLoadedObject<FootpathRailingsObject>(entryIndex);
+        return GetLoadedObjectDirect<FootpathRailingsObject>(entryIndex);
     }
 
     void PathElement::setEdgesAndCorners(uint8_t newEdgesAndCorners)

@@ -552,3 +552,45 @@ requested height of 256 or less selects 640x256, and the AGA mode list
 offers both, so Options > Display (Fullscreen) switches in game. Some tall
 windows do not fit 256 lines. `OpenRCT2-A1200-Low` sets the variable.
 
+
+### Rain and snow on hardware sprites (AGA)
+
+Weather used to be painted into the picture and taken out again with the next
+frame. On a planar screen that is the worst case for the presenter: in heavy
+rain most 32-pixel groups of a 640x256 screen hold a drop that appears or
+disappears, so most of the screen was transposed and written to Chip RAM with
+every frame. All eight bitplanes are in use, so there is no spare plane, but
+sprites are a layer of their own. `platform/amiga/amiga_rain.c` draws the
+drops into sprites 1 to 4 and writes only the longwords that changed; the
+picture underneath is no longer touched by the weather.
+
+- Fetching eight hires planes leaves DMA for sprites 0 to 4 only. Four sprites
+  of 64 lores pixels cover 512 of the 640 pixels; they change place a little
+  with every frame so that no part of the view stays dry.
+- A drop has one colour, the middle one of the three the game uses, and is two
+  hires pixels wide.
+- The sprite colours come from palette entries 1 to 15 (pointer, sprites 2 and
+  4) and 241 to 255 (sprites 1 and 3) instead of 17 to 31. The game does not
+  draw with entries 1 to 9 and 246 to 254, so the drops have colours of their
+  own and the mouse pointer is really black and white. Only sprite 1 has to
+  use a grey of the game's: right for rain, not quite for snow. Pointers are
+  64 lores pixels wide: all sprites share fetch width and resolution.
+- Windows stay dry: the game passes only the uncovered parts of the view.
+- When the sprites cannot be had the old painting is used.
+  `OPENRCT2_NO_SPRITE_RAIN=1` selects it for comparison. RTG always paints.
+
+### Guests
+
+A guest who has to choose a way searches the paths; in a busy park that was a
+quarter of a game tick. `GuestSearch` in GuestPathfinding.cpp does the same
+search with the same limits and the same result for guests only: no list of
+the junctions passed, which only the log reads, the distance to the goal
+worked out where a route ends instead of on every tile, and the last way out
+of a tile followed in a loop instead of a call. Any change to the rules of the
+search has to be made in `PeepPathfindHeuristicSearch` as well.
+
+Entities out of view are rejected before their rectangle is converted to
+screen coordinates, and ride, footpath and animation objects are found without
+three nested calls. `openrct2-draw-bench` prints a fingerprint of all guests,
+staff, vehicles and litter ("entities") besides the one of the pictures: a
+faster simulation must not change either.

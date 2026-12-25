@@ -59,6 +59,8 @@ namespace OpenRCT2
         ObjectEntryIndex Index{};
     };
 
+    const std::vector<Object*>* gLoadedObjectLists = nullptr;
+
     class ObjectManager final : public IObjectManager
     {
     private:
@@ -74,6 +76,7 @@ namespace OpenRCT2
         explicit ObjectManager(IObjectRepository& objectRepository)
             : _objectRepository(objectRepository)
         {
+            gLoadedObjectLists = _loadedObjects.data();
             UpdateSceneryGroupIndexes();
             ResetTypeToRideEntryIndexMap();
         }
@@ -81,6 +84,8 @@ namespace OpenRCT2
         ~ObjectManager() override
         {
             UnloadAll();
+            if (gLoadedObjectLists == _loadedObjects.data())
+                gLoadedObjectLists = nullptr;
         }
 
         Object* GetLoadedObject(ObjectType objectType, size_t index) override

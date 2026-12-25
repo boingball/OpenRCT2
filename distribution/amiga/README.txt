@@ -10,8 +10,9 @@ WHAT YOU NEED
 -------------
  * AmigaOS 3.2 (tested on 3.2.3). Other 3.x versions may work but are untested.
  * An RTG graphics card with a Picasso96 or CyberGraphX driver that offers an
-   8-bit (256-colour) 640x480 screen mode. AGA/ECS chipset-only machines are
-   NOT supported.
+   8-bit (256-colour) 640x480 screen mode, or the AGA chipset: start
+   OpenRCT2-AGA or OpenRCT2-A1200, or OpenRCT2-A1200-Low for 640x256. ECS and
+   OCS machines are NOT supported.
  * A fast CPU: 68040 or 68060, PiStorm (Emu68), or Vampire/Apollo. Tested on
    an emulated 68040. A plain 68020/030 will run it but very slowly.
  * About 300 MB of FREE Fast RAM (the game uses ~256 MB). 512 MB recommended.

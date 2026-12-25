@@ -323,15 +323,8 @@ namespace OpenRCT2
 
     const RideObjectEntry* GetRideEntryByIndex(ObjectEntryIndex index)
     {
-        auto& objMgr = GetContext()->GetObjectManager();
-
-        auto obj = objMgr.GetLoadedObject<RideObject>(index);
-        if (obj == nullptr)
-        {
-            return nullptr;
-        }
-
-        return static_cast<RideObjectEntry*>(obj->GetLegacyData());
+        const auto* obj = GetLoadedObjectDirect<RideObject>(index);
+        return obj != nullptr ? &obj->GetEntry() : nullptr;
     }
 
     std::string_view GetRideEntryName(ObjectEntryIndex index)

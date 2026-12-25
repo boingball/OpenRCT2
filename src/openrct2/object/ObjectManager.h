@@ -27,6 +27,21 @@ namespace OpenRCT2
     struct ObjectRepositoryItem;
     struct RCTObjectEntry;
 
+    /**
+     * The loaded objects of each type, indexed like IObjectManager::GetLoadedObject; null when there is no object
+     * manager. For look-ups made many times by every vehicle in every tick.
+     */
+    extern const std::vector<Object*>* gLoadedObjectLists;
+
+    template<typename TClass>
+    TClass* GetLoadedObjectDirect(size_t index)
+    {
+        if (gLoadedObjectLists == nullptr)
+            return nullptr;
+        const auto& loaded = gLoadedObjectLists[static_cast<size_t>(TClass::kObjectType)];
+        return index < loaded.size() ? static_cast<TClass*>(loaded[index]) : nullptr;
+    }
+
     struct IObjectManager
     {
         virtual ~IObjectManager()

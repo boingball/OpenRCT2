@@ -24,14 +24,12 @@ namespace OpenRCT2
 
     TerrainSurfaceObject* SurfaceElement::getSurfaceObject() const
     {
-        auto& objManager = GetContext()->GetObjectManager();
-        return objManager.GetLoadedObject<TerrainSurfaceObject>(getSurfaceObjectIndex());
+        return GetLoadedObjectDirect<TerrainSurfaceObject>(getSurfaceObjectIndex());
     }
 
     TerrainEdgeObject* SurfaceElement::getEdgeObject() const
     {
-        auto& objManager = GetContext()->GetObjectManager();
-        return objManager.GetLoadedObject<TerrainEdgeObject>(getEdgeObjectIndex());
+        return GetLoadedObjectDirect<TerrainEdgeObject>(getEdgeObjectIndex());
     }
 
     bool SurfaceElement::canGrassGrow() const
