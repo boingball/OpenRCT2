@@ -12,16 +12,32 @@
 #include "amiga_c2p8.h"
 #include <string.h>
 
+#ifdef __m68k__
+/* Whole groups on an interleaved bitmap: amiga_c2p8_68k.S. */
+extern unsigned c2p8_groups(const uint8_t* src, uint8_t* shadow, uint8_t* chip, long stride, long groups);
+
+/* The planes' distance if it is the same for all of them, else 0. */
+static long plane_stride(uint8_t* const chip[8])
+{
+    const long stride = chip[1] - chip[0];
+    int i;
+    for (i = 2; i < 8; ++i)
+        if (chip[i] - chip[i - 1] != stride)
+            return 0;
+    return stride;
+}
+
+/* A memcpy into a local variable goes through the stack with this compiler. */
+typedef uint32_t __attribute__((may_alias)) any_u32;
+#endif
+
 #define MERGE(a, b, s, m) do { uint32_t t = (((a) >> (s)) ^ (b)) & (m); (b) ^= t; (a) ^= t << (s); } while (0)
 
 static uint32_t load_be(const uint8_t* p)
 {
 #ifdef __m68k__
-    /* The source is already big-endian. memcpy permits unaligned scanlines
-     * without aliasing/alignment UB and GCC emits one 68020+ longword load. */
-    uint32_t value;
-    memcpy(&value, p, sizeof(value));
-    return value;
+    /* The source is already big-endian, and a 68020 may read it from any address. */
+    return *(const any_u32*)p;
 #else
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
 #endif
@@ -40,14 +56,22 @@ static void store_be(uint8_t* p, uint32_t value)
 
 static uint32_t load_ne(const uint8_t* p)
 {
+#ifdef __m68k__
+    return *(const any_u32*)p;
+#else
     uint32_t value;
     memcpy(&value, p, sizeof(value));
     return value;
+#endif
 }
 
 static void store_ne(uint8_t* p, uint32_t value)
 {
+#ifdef __m68k__
+    *(any_u32*)p = value;
+#else
     memcpy(p, &value, sizeof(value));
+#endif
 }
 
 /* Transposes 32 chunky pixels (big-endian longwords x7..x0) into one longword per plane. */
@@ -83,6 +107,9 @@ unsigned amiga_c2p8_update(const uint8_t* src, int srcPitch, uint8_t* shadow, in
     const int end = x + w;
     const int firstGroup = x & ~31;
     int row;
+#ifdef __m68k__
+    const long stride = plane_stride(chip);
+#endif
     for (row = 0; row < h; ++row)
     {
         const uint8_t* in = src + row * srcPitch; /* pixel x of this row */
@@ -91,6 +118,15 @@ unsigned amiga_c2p8_update(const uint8_t* src, int srcPitch, uint8_t* shadow, in
         int gx;
         for (gx = firstGroup; gx < end; gx += 32)
         {
+#ifdef __m68k__
+            if (stride != 0 && gx >= x && end - gx >= 32)
+            {
+                const int groups = (end - gx) >> 5;
+                changed += c2p8_groups(in + (gx - x), sh + gx, chip[0] + chipRow + gx / 8, stride, groups);
+                gx += (groups - 1) * 32;
+                continue;
+            }
+#endif
             const int a = gx < x ? x : gx;
             const int b = gx + 32 > end ? end : gx + 32;
             if (b - a == 32)
