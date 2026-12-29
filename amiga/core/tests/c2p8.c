@@ -83,8 +83,39 @@ static void exercise(int width, int height, int pitch, int iterations)
     free(chunky); free(shadow);
 }
 
+/* An interleaved bitmap, on which whole groups take the assembly path on a 68k, against the pixels themselves. */
+static void interleaved(int width, int height, int iterations)
+{
+    const int stride = width / 8;
+    uint8_t *chunky = malloc((size_t)width * height), *shadow = calloc((size_t)width, height);
+    uint8_t *planes = calloc((size_t)width, height), *chip[8];
+    unsigned seed = 4711;
+    int i, plane;
+    assert(chunky && shadow && planes);
+    for (plane = 0; plane < 8; ++plane) chip[plane] = planes + plane * stride;
+    memset(chunky, 0, (size_t)width * height);
+    for (i = 0; i < iterations; ++i)
+    {
+        int x, y, w, h, k;
+        seed = seed * 1664525u + 1013904223u; x = (int)((seed >> 8) % (unsigned)width);
+        seed = seed * 1664525u + 1013904223u; y = (int)((seed >> 8) % (unsigned)height);
+        seed = seed * 1664525u + 1013904223u; w = 1 + (int)((seed >> 8) % (unsigned)(width - x));
+        h = 1 + (int)((seed >> 4) % (unsigned)(height - y));
+        for (k = 0; k < w * h / 9 + 1; ++k)
+        {
+            seed = seed * 1664525u + 1013904223u;
+            chunky[(y + (int)((seed >> 20) % (unsigned)h)) * width + x + (int)((seed >> 4) % (unsigned)w)] = (uint8_t)(seed >> 12);
+        }
+        amiga_c2p8_update(chunky + y * width + x, width, shadow, width, chip, width, x, y, w, h);
+        verify(chunky, chip, width, height, width);
+        assert(amiga_c2p8_update(chunky, width, shadow, width, chip, width, 0, 0, width, height) == 0);
+    }
+    free(chunky); free(shadow); free(planes);
+}
+
 int main(void)
 {
+    interleaved(160, 40, 400);
     exercise(96, 17, 16, 128);
     exercise(640, 512, 80, 2);
     puts("AGA c2p8: 256 colours, PAL frame, partial rectangles, stride, guards and unchanged-word skip PASS");

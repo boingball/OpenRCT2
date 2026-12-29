@@ -71,7 +71,7 @@ static unsigned long s_chipWritten = 0; /* bytes the presenter wrote to Chip RAM
 static int s_spriteBase = 16; /* palette entry the sprite colours start from */
 /* Chunky copy of what the Chip planes show; one byte per pixel, s_agaShadowPitch bytes per row. */
 static UBYTE* s_agaShadow = NULL;
-static int s_agaPitch = 0, s_agaPlaneSize = 0, s_agaShadowPitch = 0;
+static int s_agaPitch = 0, s_agaPlaneSize = 0, s_agaShadowPitch = 0, s_agaInterleaved = 0;
 
 static int use_aga(void)
 {
@@ -243,11 +243,14 @@ int amiga_ui_open(int width, int height, const char* title, int* outWidth, int* 
         int plane;
         width = 640;
         height = aga_lines_for(height);
-        s_agaBitmap = AllocBitMap(width, height, 8, BMF_DISPLAYABLE | BMF_CLEAR, NULL);
+        s_agaBitmap = AllocBitMap(width, height, 8, BMF_DISPLAYABLE | BMF_CLEAR | BMF_INTERLEAVED, NULL);
         if (!s_agaBitmap) { screen_error("Chip bitmap allocation", OSERR_NOCHIPMEM); return 0; }
         s_agaPitch = s_agaBitmap->BytesPerRow;
+        /* Interleaved, a row is that row of all eight planes: the fast conversion wants them close together.
+         * If the system gives eight separate planes, that works too. */
+        s_agaInterleaved = (GetBitMapAttr(s_agaBitmap, BMA_FLAGS) & BMF_INTERLEAVED) != 0;
         s_agaPlaneSize = s_agaPitch * height;
-        if (s_agaBitmap->Depth != 8 || (s_agaPitch & 3) || (s_agaBitmap->Flags & BMF_INTERLEAVED))
+        if (s_agaBitmap->Depth != 8 || (s_agaPitch & (s_agaInterleaved ? 31 : 3)))
         {
             screen_error("bitmap layout", 0);
             free_aga();
@@ -262,7 +265,7 @@ int amiga_ui_open(int width, int height, const char* title, int* outWidth, int* 
                 return 0;
             }
         }
-        s_agaShadowPitch = s_agaPitch * 8;
+        s_agaShadowPitch = s_agaInterleaved ? s_agaPitch : s_agaPitch * 8;
         s_agaShadow = AllocVec((ULONG)s_agaShadowPitch * height, MEMF_FAST | MEMF_CLEAR);
         if (!s_agaShadow)
         {
@@ -322,7 +325,7 @@ int amiga_ui_open(int width, int height, const char* title, int* outWidth, int* 
          * the planes, so clear the planes to match the cleared shadow; the first
          * game frame repaints the whole screen anyway. */
         WaitBlit();
-        for (plane = 0; plane < 8; ++plane)
+        for (plane = 0; plane < (s_agaInterleaved ? 1 : 8); ++plane) /* interleaved, plane 0 to its end is all of them */
             memset(s_agaBitmap->Planes[plane], 0, (size_t)s_agaPlaneSize);
     }
     *outWidth = s_width;
