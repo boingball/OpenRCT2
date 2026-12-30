@@ -60,6 +60,13 @@ if (AMIGA)
             "-Wl,--wrap=floorf" "-Wl,--wrap=ceilf" "-Wl,--wrap=sqrtf"
             "-Wl,-u,___wrap_floorf" "-Wl,-u,___wrap_ceilf" "-Wl,-u,___wrap_sqrtf")
     endif ()
+    # In a build with -flto (AMIGA_LTO=1, see configure.sh) these stay ordinary objects: the linker finds
+    # what they replace by name, and one of them is reached only from an exit list written in assembler.
+    file(GLOB OPENRCT2_AMIGA_PLAIN_SOURCES "${CMAKE_CURRENT_LIST_DIR}/platform/amiga_*.c*")
+    set_property(SOURCE ${OPENRCT2_AMIGA_PLAIN_SOURCES}
+        "${PROJECT_SOURCE_DIR}/amiga/core/pthread_format.cpp"
+        "${PROJECT_SOURCE_DIR}/amiga/core/soft_float_math.cpp"
+        "${PROJECT_SOURCE_DIR}/amiga/core/amiga_atomics.cpp" APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
     # amiga_compat.cpp lives in this archive but is only needed by libstdc++, which the
     # linker scans later: force the two symbols in so the member is pulled.
     target_link_options(libopenrct2 INTERFACE "-Wl,-u,___xpg_strerror_r" "-Wl,-u,__Z7statvfsPKcP7statvfs"
