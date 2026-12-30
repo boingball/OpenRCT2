@@ -107,6 +107,14 @@ explicit through `AMIGA_RUNTIME_CPU_FLAGS`; the configure script also
 updates existing linker caches. Additional ABI or LTO flags need explicit
 link options when using this template.
 
+`AMIGA_LTO=1 sh distribution/amiga/configure.sh ...` makes the faster 68060
+program: every file is compiled with `-flto` and the code is made at the link.
+The link must therefore name the 68060 itself, or the whole game comes out as
+68000 code; it uses `-march=68060 -mtune=68060`, which with GCC 16.2-rc26 picks
+the 68020 software-float libraries. The files in `platform/` that replace C
+library functions are left out of it. The link takes a few minutes. Check the
+result for FPU instructions as above when changing compiler.
+
 For a raw CMake invocation reusing an older build directory, explicitly set
 `-DCMAKE_EXE_LINKER_FLAGS="-m68000 -msoft-float -mcrt=nix20"`, or use a fresh
 build directory. `CMAKE_EXE_LINKER_FLAGS_INIT` only seeds new caches.

@@ -10,8 +10,8 @@ set(CMAKE_SYSTEM_PROCESSOR m68k)
 set(AMIGA_PREFIX "$ENV{HOME}/opt/amiga16" CACHE PATH "amiga-gcc install prefix")
 set(CMAKE_C_COMPILER   ${AMIGA_PREFIX}/bin/m68k-amigaos-gcc)
 set(CMAKE_CXX_COMPILER ${AMIGA_PREFIX}/bin/m68k-amigaos-g++)
-set(CMAKE_AR           ${AMIGA_PREFIX}/bin/m68k-amigaos-ar)
-set(CMAKE_RANLIB       ${AMIGA_PREFIX}/bin/m68k-amigaos-ranlib)
+set(CMAKE_AR           ${AMIGA_PREFIX}/bin/m68k-amigaos-gcc-ar)
+set(CMAKE_RANLIB       ${AMIGA_PREFIX}/bin/m68k-amigaos-gcc-ranlib)
 # 68020 code with soft float runs on every accelerated Amiga, on PiStorm/Emu68
 # (which presents a 68040 with an incomplete FPU) and on the Vampire.
 set(AMIGA_CPU_FLAGS "-m68020 -msoft-float" CACHE STRING "CPU/FPU flags")
