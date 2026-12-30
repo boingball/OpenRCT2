@@ -79,6 +79,12 @@ namespace OpenRCT2
 
     void AssetPackManager::Scan(const fs::path& directory)
     {
+#ifdef __amigaos__
+        // This C library does not fill in the type of a directory entry. Depending on what was in memory, the scan below
+        // found nothing (which is all that this build was ever tested with) or stopped the game with an exception.
+        (void)directory;
+        return;
+#endif
         // Recursively scan for .parkap files
         std::error_code ec;
         for (const fs::directory_entry& entry : fs::recursive_directory_iterator(directory, ec))
