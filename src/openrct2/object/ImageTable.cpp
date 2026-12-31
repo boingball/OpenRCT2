@@ -551,13 +551,14 @@ namespace OpenRCT2
         {
             // First gather all the required images from inspecting the JSON
             std::vector<std::unique_ptr<RequiredImage>> allImages;
-            auto jsonImages = root["images"];
+            auto* imageList = &root["images"];
             if (!IsCsgLoaded() && root.contains("noCsgImages"))
             {
-                jsonImages = root["noCsgImages"];
+                imageList = &root["noCsgImages"];
                 usesFallbackSprites = true;
             }
 
+            auto& jsonImages = *imageList;
             auto imageSources = GetImageSources(context, jsonImages);
 
             for (auto& jsonImage : jsonImages)

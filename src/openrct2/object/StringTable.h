@@ -58,6 +58,6 @@ namespace OpenRCT2
         void Sort();
         std::string GetString(ObjectStringID id) const;
         std::string GetString(uint8_t language, ObjectStringID id) const;
-        void SetString(ObjectStringID id, uint8_t language, const std::string& text);
+        void SetString(ObjectStringID id, uint8_t language, std::string text);
     };
 } // namespace OpenRCT2

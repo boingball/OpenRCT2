@@ -74,7 +74,7 @@ namespace OpenRCT2::SawyerCoding
                 case ChunkEncoding::rleCompressed:
                 case ChunkEncoding::rotate:
                 {
-                    auto compressedData = std::make_unique<uint8_t[]>(header.length);
+                    auto compressedData = std::make_unique_for_overwrite<uint8_t[]>(header.length);
 #ifdef __amigaos__
                     const uint32_t tRead = amiga_ticks_us();
 #endif
@@ -123,7 +123,7 @@ namespace OpenRCT2::SawyerCoding
                 throw SawyerChunkException(kExceptionMessageZeroSizedChunk);
             }
             uint32_t compressedDataLength = compressedDataLength64;
-            auto compressedData = std::make_unique<uint8_t[]>(compressedDataLength);
+            auto compressedData = std::make_unique_for_overwrite<uint8_t[]>(compressedDataLength);
 
             if (_stream->TryRead(compressedData.get(), compressedDataLength) != compressedDataLength)
             {
@@ -204,9 +204,14 @@ namespace OpenRCT2::SawyerCoding
                 }
                 else
                 {
-                    do
+                    for (; count >= 4; count -= 4)
+                    {
+                        std::memcpy(dst, src, 4); // (one instruction)
+                        dst += 4;
+                        src += 4;
+                    }
+                    for (; count != 0; count--)
                         *dst++ = *src++;
-                    while (--count != 0);
                 }
             }
         }
@@ -259,41 +264,56 @@ namespace OpenRCT2::SawyerCoding
 
     static MemoryStream DecodeChunkRepeat(const void* src, size_t srcLength)
     {
-        MemoryStream buf;
-
+        // Two passes, as for RLE: size the output, then write it straight into a single allocation.
         auto src8 = static_cast<const uint8_t*>(src);
-        for (size_t i = 0; i < srcLength; i++)
+        const uint8_t* const end = src8 + srcLength;
+        size_t outLength = 0;
+        for (auto p = src8; p < end; p++)
         {
-            if (src8[i] == 0xFF)
+            if (*p == 0xFF)
             {
-                if (i + 1 >= srcLength)
+                if (++p >= end)
                 {
                     throw SawyerChunkException(kExceptionMessageCorruptRLE);
                 }
-                i++;
-                buf.WriteValue(src8[i]);
+                outLength++;
             }
             else
             {
-                size_t count = (src8[i] & 7) + 1;
-                int32_t offset = static_cast<int32_t>(src8[i] >> 3) - 32;
-                const uint8_t* copySrc = static_cast<const uint8_t*>(buf.GetData()) + (buf.GetLength() + offset);
-
-                if (copySrc < static_cast<const uint8_t*>(buf.GetData())
-                    || copySrc + count > static_cast<const uint8_t*>(buf.GetData()) + buf.GetLength())
+                const size_t count = (*p & 7) + 1;
+                const size_t back = 32 - (*p >> 3);
+                // The bytes to repeat have to be there already.
+                if (back > outLength || count > back)
                 {
                     throw SawyerChunkException(kExceptionMessageCorruptRLE);
                 }
-
-                // We need a temporary buffer as the vector might invalidate the pointer.
-                uint8_t temp[16];
-                std::memcpy(temp, copySrc, count);
-
-                buf.Write(temp, count);
+                outLength += count;
             }
         }
+        if (outLength == 0)
+        {
+            return MemoryStream();
+        }
 
-        return buf;
+        uint8_t* const out = Memory::Allocate<uint8_t>(outLength);
+        uint8_t* dst = out;
+        for (auto p = src8; p < end;)
+        {
+            const uint32_t code = *p++;
+            if (code == 0xFF)
+            {
+                *dst++ = *p++;
+            }
+            else
+            {
+                uint32_t count = (code & 7) + 1;
+                const uint8_t* from = dst - (32 - (code >> 3));
+                do
+                    *dst++ = *from++;
+                while (--count != 0);
+            }
+        }
+        return MemoryStream(out, outLength, { MemoryAccess::read, MemoryAccess::write, MemoryAccess::owner });
     }
 
     static MemoryStream DecodeChunkRLERepeat(const void* src, size_t srcLength)
