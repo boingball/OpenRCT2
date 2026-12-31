@@ -49,6 +49,7 @@ namespace OpenRCT2::Audio
     #pragma GCC diagnostic pop
 #endif
 
+    // Takes rw over: it is closed with the source, or before an exception leaves.
     std::unique_ptr<SDLAudioSource> CreateAudioSource(SDL_RWops* rw);
     std::unique_ptr<SDLAudioSource> CreateAudioSource(SDL_RWops* rw, uint32_t cssIndex);
     std::unique_ptr<SDLAudioSource> CreateMemoryAudioSource(

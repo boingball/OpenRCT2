@@ -146,10 +146,14 @@ namespace OpenRCT2::Drawing::LightFx
         return IsAvailable() && Config::Get().general.enableLightFxForVehicles;
     }
 
-    void Init()
+    // The pictures of the lights: some 130,000 pow() and sqrt(), so a machine without an FPU makes them only when a
+    // light is first drawn. (On the Amiga that saved most of a minute at every start.)
+    static void BakeLightTextures()
     {
-        _LightListBack = _LightListA;
-        _LightListFront = _LightListB;
+        static bool baked = false;
+        if (baked)
+            return;
+        baked = true;
 
         std::fill_n(_bakedLightTexture_lantern_0, 32 * 32, 0xFF);
         std::fill_n(_bakedLightTexture_lantern_1, 64 * 64, 0xFF);
@@ -185,6 +189,15 @@ namespace OpenRCT2::Drawing::LightFx
         CalcRescaleLightHalf(_bakedLightTexture_spot_2, _bakedLightTexture_spot_3, 128, 128);
         CalcRescaleLightHalf(_bakedLightTexture_spot_1, _bakedLightTexture_spot_2, 64, 64);
         CalcRescaleLightHalf(_bakedLightTexture_spot_0, _bakedLightTexture_spot_1, 32, 32);
+    }
+
+    void Init()
+    {
+        _LightListBack = _LightListA;
+        _LightListFront = _LightListB;
+#ifndef __amigaos__
+        BakeLightTextures();
+#endif
     }
 
     void UpdateBuffers(RenderTarget& info)
@@ -451,6 +464,7 @@ namespace OpenRCT2::Drawing::LightFx
             return;
         }
 
+        BakeLightTextures();
         std::memset(_light_rendered_buffer_front, 0, _pixelInfo.width * _pixelInfo.height);
 
         _lightPolution_back = 0;

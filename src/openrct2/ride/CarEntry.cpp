@@ -13,6 +13,7 @@
 #include "../drawing/RenderTarget.h"
 #include "../entity/Yaw.hpp"
 
+#include <algorithm>
 #include <cstdint>
 
 uint32_t CarEntry::numRotationSprites(SpriteGroupType spriteGroup) const
@@ -41,12 +42,97 @@ uint32_t CarEntry::getSpriteOffset(SpriteGroupType spriteGroup, int32_t imageDir
         + groupImageId(spriteGroup);
 }
 
+#ifdef __amigaos__
+namespace
+{
+    // How far from the middle anything is drawn, by the same rules as the drawing below: the numbers it looks for
+    // are 1 to 99, and column and row -100 are looked at only for the other direction.
+    struct Extents
+    {
+        int32_t side = 0, up = 0, down = 0;
+
+        void add(int32_t x0, int32_t x1, int32_t y)
+        {
+            // x0 to x1 inclusive, within -100 to 99
+            const int32_t left = std::min<int32_t>(x0 == -100 ? (x1 > -100 ? 99 : 0) : -x0, 99);
+            side = std::max(side, std::max(left, x1));
+            if (y > 0)
+                down = std::max(down, y);
+            else if (y > -100)
+                up = std::max(up, -y);
+        }
+    };
+
+    // From the sprite's own list of runs. False: not such a sprite, and it has to be drawn.
+    bool AddSpriteExtents(const OpenRCT2::G1Element& g1, Extents& e)
+    {
+        if (!g1.flags.has(OpenRCT2::G1Flag::hasRLECompression) || g1.offset == nullptr)
+            return false;
+        const auto* data = reinterpret_cast<const uint8_t*>(g1.offset);
+        for (int32_t row = 0; row < g1.height; row++)
+        {
+            const int32_t y = g1.yOffset + row;
+            if (y < -100)
+                continue;
+            if (y > 99)
+                break;
+            const auto* run = data + (data[row * 2] | (data[row * 2 + 1] << 8));
+            const int32_t lowest = std::max<int32_t>(0, -100 - g1.xOffset);
+            const int32_t highest = std::min<int32_t>(g1.width, 100 - g1.xOffset) - 1;
+            int32_t first = INT32_MAX, last = -1;
+            bool more = true;
+            while (more)
+            {
+                more = !(run[0] & 0x80);
+                int32_t begin = run[1], finish = begin + (run[0] & 0x7F) - 1;
+                const auto* pixels = run + 2 - begin;
+                run += 2 + (run[0] & 0x7F);
+                begin = std::max(begin, lowest);
+                finish = std::min(finish, highest);
+                if (begin < first)
+                {
+                    while (begin <= finish && pixels[begin] == 0)
+                        begin++;
+                    if (begin <= finish)
+                        first = begin;
+                }
+                while (finish >= begin && finish > last && pixels[finish] == 0)
+                    finish--;
+                if (finish >= begin)
+                    last = std::max(last, finish);
+            }
+            if (last >= 0)
+                e.add(g1.xOffset + first, g1.xOffset + last, y);
+        }
+        return true;
+    }
+} // namespace
+#endif
+
 /**
  *
  *  rct2: 0x006847BA
  */
 void CarEntrySetImageMaxSizes(CarEntry& carEntry, int32_t numImages)
 {
+#ifdef __amigaos__
+    // Drawing them all just to measure them takes many seconds in a park with many rides.
+    Extents extents;
+    bool known = true;
+    for (int32_t i = 0; known && i < numImages; ++i)
+    {
+        const auto* g1 = GfxGetG1Element(carEntry.baseImageId + i);
+        known = g1 == nullptr || AddSpriteExtents(*g1, extents);
+    }
+    if (known)
+    {
+        carEntry.spriteWidth = extents.side != 0 ? extents.side + 1 : 0;
+        carEntry.spriteHeightNegative = (extents.up != 0 ? extents.up + 1 : 0)
+            + (carEntry.flags.has(CarEntryFlag::spriteBoundsIncludeInvertedSet) ? 16 : 0);
+        carEntry.spriteHeightPositive = extents.down != 0 ? extents.down + 1 : 0;
+        return;
+    }
+#endif
     constexpr uint8_t kWidth = 200;
     constexpr uint8_t kHeight = 200;
     constexpr uint8_t kCentreX = kWidth / 2;

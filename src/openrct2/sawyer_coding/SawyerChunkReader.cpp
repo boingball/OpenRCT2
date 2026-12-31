@@ -167,6 +167,52 @@ namespace OpenRCT2::SawyerCoding
         }
     }
 
+    // Most runs are a few bytes: for those a call to memset() or memcpy() costs more than the run.
+#if defined(__GNUC__) && !defined(__clang__)
+    __attribute__((optimize("no-tree-loop-distribute-patterns", "no-tree-vectorize")))
+#endif
+    static uint8_t* UnpackRLE(const uint8_t* src, const uint8_t* end, uint8_t* dst)
+    {
+        constexpr uint32_t kLongRun = 32;
+        while (src < end)
+        {
+            const uint32_t code = *src++;
+            if (code & 128)
+            {
+                uint32_t count = 257 - code;
+                const uint8_t value = *src++;
+                if (count >= kLongRun)
+                {
+                    std::memset(dst, value, count);
+                    dst += count;
+                }
+                else
+                {
+                    do
+                        *dst++ = value;
+                    while (--count != 0);
+                }
+            }
+            else
+            {
+                uint32_t count = code + 1;
+                if (count >= kLongRun)
+                {
+                    std::memcpy(dst, src, count);
+                    dst += count;
+                    src += count;
+                }
+                else
+                {
+                    do
+                        *dst++ = *src++;
+                    while (--count != 0);
+                }
+            }
+        }
+        return dst;
+    }
+
     static MemoryStream DecodeChunkRLE(const void* src, size_t srcLength)
     {
         // Two passes: size the output exactly first, then decode with memset/memcpy into a single allocation.
@@ -207,25 +253,7 @@ namespace OpenRCT2::SawyerCoding
             return MemoryStream();
         }
         uint8_t* out = Memory::Allocate<uint8_t>(outLength);
-        uint8_t* dst = out;
-        for (size_t i = 0; i < srcLength; i++)
-        {
-            uint8_t rleCodeByte = src8[i];
-            if (rleCodeByte & 128)
-            {
-                i++;
-                const size_t count = 257 - rleCodeByte;
-                std::memset(dst, src8[i], count);
-                dst += count;
-            }
-            else
-            {
-                const size_t len = rleCodeByte + 1;
-                std::memcpy(dst, src8 + i + 1, len);
-                dst += len;
-                i += len;
-            }
-        }
+        UnpackRLE(src8, src8 + srcLength, out); // (the first pass has checked every length)
         return MemoryStream(out, outLength, { MemoryAccess::read, MemoryAccess::write, MemoryAccess::owner });
     }
 
