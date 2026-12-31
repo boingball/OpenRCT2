@@ -9,12 +9,12 @@
 
 #include "SDLAudioSource.h"
 
+#include <SDL_rwops.h>
 #include <openrct2/Diagnostic.h>
 #include <stdexcept>
 
 #ifndef DISABLE_FLAC
     #include <FLAC/all.h>
-    #include <SDL_rwops.h>
     #include <cstring>
     #include <vector>
 #endif
@@ -330,6 +330,7 @@ namespace OpenRCT2::Audio
         }
         return source;
 #else
+        SDL_RWclose(rw);
         throw std::runtime_error("OpenRCT2 has not been compiled with FLAC support");
 #endif
     }

@@ -19,6 +19,7 @@
 #include "JobPool.h"
 #include "Numerics.hpp"
 #include "Path.hpp"
+#include "String.hpp"
 #include "../platform/AmigaTrace.h"
 #include "../platform/Platform.h"
 
@@ -172,6 +173,12 @@ private:
             {
                 const auto& fileInfo = scanner->getFileInfo();
                 auto path = scanner->getPath();
+#ifdef __amigaos__
+                // The objects are unpacked here. The pictures beside an object.json are no objects of the original game,
+                // though their names end in .dat: reading them costs time, an error for each and false conflicts.
+                if (OpenRCT2::String::startsWith(fileInfo.name, "images", true))
+                    continue;
+#endif
 
                 stats.TotalFiles++;
                 stats.TotalFileSize += fileInfo.size;

@@ -109,6 +109,7 @@ std::unique_ptr<SDLAudioSource> OpenRCT2::Audio::CreateAudioSource(SDL_RWops* rw
         case AudioCodecKind::wav:
             return CreateWavAudioSource(rw);
         default:
+            SDL_RWclose(rw);
             throw std::runtime_error("Unsupported audio codec");
     }
 }

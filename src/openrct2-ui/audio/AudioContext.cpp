@@ -26,7 +26,12 @@ namespace OpenRCT2::Audio
     class AudioContext final : public IAudioContext
     {
     private:
+#ifdef __amigaos__
+        // A 1.2 MB mono track needs more than 6 MB for a moment while it is converted, and a park load has not got it.
+        static constexpr size_t kStreamMinSize = 256 * 1024;
+#else
         static constexpr size_t kStreamMinSize = 2 * 1024 * 1024; // 2 MiB
+#endif
 
         std::unique_ptr<AudioMixer> _audioMixer;
 
@@ -129,7 +134,8 @@ namespace OpenRCT2::Audio
             }
             catch (const std::exception& e)
             {
-                SDL_RWclose(rw);
+                // CreateAudioSource() owns rw from the start: it is closed by now. Closing it here as well freed it twice.
+                AMIGA_TRACE((std::string("audio: no source: ") + e.what()).c_str());
                 LOG_VERBOSE("Unable to create audio source: %s", e.what());
                 return nullptr;
             }

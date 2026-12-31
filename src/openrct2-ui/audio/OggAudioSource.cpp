@@ -9,6 +9,7 @@
 
 #include "SDLAudioSource.h"
 
+#include <SDL_rwops.h>
 #include <cassert>
 #include <openrct2/Diagnostic.h>
 #include <stdexcept>
@@ -164,6 +165,7 @@ namespace OpenRCT2::Audio
         }
         return source;
 #else
+        SDL_RWclose(rw);
         throw std::runtime_error("OpenRCT2 has not been compiled with OGG/vorbis support");
 #endif
     }
