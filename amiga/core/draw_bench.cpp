@@ -12,6 +12,9 @@
 #include <openrct2/config/Config.h>
 #include <openrct2/core/DataSerialiser.h>
 #include <openrct2/core/MemoryStream.h>
+#include <openrct2/SpriteIds.h>
+#include <openrct2/drawing/Drawing.Sprite.h>
+#include <openrct2/drawing/G1Element.h>
 #include <openrct2/drawing/Palette.h>
 #include <openrct2/drawing/X8DrawingEngine.h>
 #include <openrct2/entity/EntityList.h>
@@ -21,6 +24,10 @@
 #include <openrct2/interface/Viewport.h>
 #include <openrct2/interface/Window.h>
 #include <openrct2/interface/WindowBase.h>
+#include <openrct2/localisation/Language.h>
+#include <openrct2/object/Object.h>
+#include <openrct2/object/ObjectList.h>
+#include <openrct2/object/ObjectManager.h>
 #include <openrct2/paint/Paint.h>
 #include <openrct2/ui/UiContext.h>
 #include <openrct2/paint/PaintTileCache.h>
@@ -68,7 +75,8 @@ namespace
     };
 
 #if defined(__linux__)
-    // BENCH_PROF=<file>: samples the program counter while drawing (or ticking, BENCH_PROF_TICKS=1) and writes one
+    // BENCH_PROF=<file>: samples the program counter while drawing (or ticking, BENCH_PROF_TICKS=1, or loading the park,
+    // BENCH_PROF_LOAD=1) and writes one
     // address a line; tools such as nm turn them into functions. Works under qemu-user too.
     constexpr size_t kMaxSamples = 400000;
     uintptr_t* gSamples = nullptr;
@@ -101,6 +109,57 @@ namespace
         setitimer(ITIMER_PROF, &interval, nullptr);
     }
 #endif
+
+    struct ObjectStrings : Object
+    {
+        static const StringTable& Of(const Object& object)
+        {
+            constexpr const StringTable& (Object::*get)() const = &ObjectStrings::GetStringTable;
+            return (object.*get)();
+        }
+    };
+
+    // Writes what the loaded objects are and the fingerprint of every image, to compare two versions of the loader.
+    void listObjects(const char* file)
+    {
+        FILE* out = std::fopen(file, "w");
+        if (out == nullptr)
+            return;
+        auto& objects = GetContext()->GetObjectManager();
+        for (uint8_t type = 0; type < EnumValue(ObjectType::count); type++)
+        {
+            for (size_t i = 0; i < getObjectEntryGroupCount(static_cast<ObjectType>(type)); i++)
+            {
+                auto* object = objects.GetLoadedObject(static_cast<ObjectType>(type), i);
+                if (object == nullptr)
+                    continue;
+                std::fprintf(
+                    out, "object %u %zu %s '%s'", type, i, std::string(object->GetIdentifier()).c_str(),
+                    object->GetName().c_str());
+                for (uint8_t id = 0; id < 8; id++)
+                    for (uint8_t language = 0; language < LANGUAGE_COUNT; language++)
+                        std::fprintf(
+                            out, "|%s",
+                            ObjectStrings::Of(*object).GetString(language, static_cast<ObjectStringID>(id)).c_str());
+                std::fprintf(out, "\n");
+            }
+        }
+        for (ImageIndex i = 0; i < SPR_IMAGE_LIST_END; i++)
+        {
+            const auto* g1 = GfxGetG1Element(i);
+            if (g1 == nullptr || g1->offset == nullptr)
+                continue;
+            const size_t size = g1->flags.has(G1Flag::hasRLECompression)
+                ? static_cast<size_t>(g1->height) * 2 : static_cast<size_t>(g1->width) * g1->height;
+            uint32_t h = 2166136261u;
+            for (size_t k = 0; k < size; k++)
+                h = (h ^ g1->offset[k]) * 16777619u;
+            std::fprintf(
+                out, "image %u %d %d %d %d %u %d %08x\n", i, g1->width, g1->height, g1->xOffset, g1->yOffset,
+                static_cast<unsigned>(g1->flags.holder), g1->zoomedOffset, h);
+        }
+        std::fclose(out);
+    }
 
     // The middle of the 8x8-tile block with the most in it: guests, and things built on the ground.
     CoordsXY busiestSpot()
@@ -197,11 +256,33 @@ int main(int argc, char** argv)
 
         auto context = CreateContext(
             CreatePlatformEnvironment(paths), Audio::CreateDummyAudioContext(), Ui::CreateDummyUiContext());
-        if (!Config::SetDefaults() || !context->Initialise() || !context->LoadParkFromFile(argv[1]))
+        if (!Config::SetDefaults() || !context->Initialise())
         {
-            std::fprintf(stderr, "Could not initialise or load the park.\n");
+            std::fprintf(stderr, "Could not initialise.\n");
             return 1;
         }
+        const char* profFile = std::getenv("BENCH_PROF");
+        const bool profLoad = envInt("BENCH_PROF_LOAD", 0) != 0;
+#if defined(__linux__)
+        if (profFile != nullptr)
+            startSampler();
+        gSampling = profFile != nullptr && profLoad;
+#endif
+        const auto loadStart = std::chrono::steady_clock::now();
+        const bool loaded = context->LoadParkFromFile(argv[1]);
+#if defined(__linux__)
+        gSampling = false;
+#endif
+        if (!loaded)
+        {
+            std::fprintf(stderr, "Could not load the park.\n");
+            return 1;
+        }
+        std::fprintf(
+            stderr, "loaded in %.0f ms\n",
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - loadStart).count());
+        if (const char* list = std::getenv("BENCH_OBJECTS"))
+            listObjects(list);
         ScenarioRandSeed(0x1234567F, 0x789FABCD); // a scenario seeds itself from the clock
 
         Config::Get().general.multiThreading = false;
@@ -255,12 +336,9 @@ int main(int argc, char** argv)
         for (int i = 0; i < warmup; i++)
             gameStateUpdateLogic();
 
-        const char* profFile = std::getenv("BENCH_PROF");
         const bool profTicks = envInt("BENCH_PROF_TICKS", 0) != 0;
 #if defined(__linux__)
-        if (profFile != nullptr)
-            startSampler();
-        const auto sample = [profFile](bool on) { gSampling = profFile != nullptr && on; };
+        const auto sample = [profFile, profLoad](bool on) { gSampling = profFile != nullptr && !profLoad && on; };
 #else
         const auto sample = [](bool) {};
 #endif

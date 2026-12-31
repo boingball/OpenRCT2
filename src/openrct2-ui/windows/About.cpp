@@ -252,7 +252,7 @@ namespace OpenRCT2::Ui::Windows
                 drawTextWrapped(
                     rt, amigaCoords, textWidth, "AmigaOS 68k port by Thomas L\u00fcbker, developed with Claude Code", tp);
                 amigaCoords.y += 11;
-                drawTextWrapped(rt, amigaCoords, textWidth, "RTG screen, AHI sound  --  GPLv3, like OpenRCT2 itself", tp);
+                drawTextWrapped(rt, amigaCoords, textWidth, "AGA and RTG, Paula and AHI  --  GPLv3, like OpenRCT2 itself", tp);
                 restTop = 266;
             }
 #endif

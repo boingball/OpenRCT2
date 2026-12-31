@@ -19,6 +19,8 @@
 #include "../rct12/CSStringConverter.h"
 #include "Object.h"
 
+#include <array>
+
 namespace OpenRCT2
 {
     static constexpr uint8_t kRCT2ToOpenRCT2LanguageId[] = {
@@ -104,7 +106,7 @@ namespace OpenRCT2
         Guard::Assert(root.is_object(), "StringTable::ReadJson expects parameter root to be object");
 
         // We trust the JSON type of root is object
-        auto jsonStrings = root["strings"];
+        auto& jsonStrings = root["strings"];
 
         for (auto& [key, jsonLanguages] : jsonStrings.items())
         {
@@ -116,8 +118,7 @@ namespace OpenRCT2
                     auto langId = LanguageGetIDFromLocale(locale.c_str());
                     if (langId != LANGUAGE_UNDEFINED)
                     {
-                        auto string = Json::GetString(jsonString);
-                        SetString(stringId, langId, string);
+                        SetString(stringId, langId, Json::GetString(jsonString));
                     }
                 }
             }
@@ -149,20 +150,30 @@ namespace OpenRCT2
         return std::string();
     }
 
-    void StringTable::SetString(ObjectStringID id, uint8_t language, const std::string& text)
+    void StringTable::SetString(ObjectStringID id, uint8_t language, std::string text)
     {
         StringTableEntry entry;
         entry.Id = id;
         entry.LanguageId = language;
-        entry.Text = text;
+        entry.Text = std::move(text);
         _strings.push_back(std::move(entry));
     }
 
     void StringTable::Sort()
     {
+        // Where each language comes in the player's order; the others after those, by number
         const auto& languageOrder = GetContext()->GetLocalisationService().GetLanguageOrder();
+        std::array<uint16_t, 256> rank;
+        for (size_t i = 0; i < rank.size(); i++)
+        {
+            rank[i] = static_cast<uint16_t>(256 + i);
+        }
+        for (size_t i = languageOrder.size(); i > 0; i--)
+        {
+            rank[static_cast<uint8_t>(languageOrder[i - 1])] = static_cast<uint16_t>(i - 1);
+        }
         std::sort(
-            _strings.begin(), _strings.end(), [languageOrder](const StringTableEntry& a, const StringTableEntry& b) -> bool {
+            _strings.begin(), _strings.end(), [&rank](const StringTableEntry& a, const StringTableEntry& b) -> bool {
                 if (a.Id == b.Id)
                 {
                     if (a.LanguageId == b.LanguageId)
@@ -170,19 +181,7 @@ namespace OpenRCT2
                         return String::compare(a.Text, b.Text, true) < 0;
                     }
 
-                    for (const auto& language : languageOrder)
-                    {
-                        if (a.LanguageId == language)
-                        {
-                            return true;
-                        }
-                        if (b.LanguageId == language)
-                        {
-                            return false;
-                        }
-                    }
-
-                    return a.LanguageId < b.LanguageId;
+                    return rank[a.LanguageId] < rank[b.LanguageId];
                 }
                 return a.Id < b.Id;
             });
