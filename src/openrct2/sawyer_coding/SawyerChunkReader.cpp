@@ -324,18 +324,21 @@ namespace OpenRCT2::SawyerCoding
 
     static MemoryStream DecodeChunkRotate(const void* src, size_t srcLength)
     {
-        MemoryStream buf;
+        if (srcLength == 0)
+        {
+            return MemoryStream();
+        }
 
+        // Straight into one allocation instead of a stream call for every byte.
         auto src8 = static_cast<const uint8_t*>(src);
-
+        uint8_t* const out = Memory::Allocate<uint8_t>(srcLength);
         uint8_t code = 1;
         for (size_t i = 0; i < srcLength; i++)
         {
-            buf.WriteValue(Numerics::ror8(src8[i], code));
+            out[i] = Numerics::ror8(src8[i], code);
             code = (code + 2) % 8;
         }
-
-        return buf;
+        return MemoryStream(out, srcLength, { MemoryAccess::read, MemoryAccess::write, MemoryAccess::owner });
     }
 
     static MemoryStream DecodeChunk(const void* src, const ChunkHeader& header)
